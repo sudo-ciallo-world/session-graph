@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "标签按任务分组",
+  "version": "0.3.12",
+  "description": "新开的标签由本机 AI 看整个窗口决定放进哪组、组名和颜色（不同类型用不同颜色）；本地管理页面进最左边的「本地管理面板」组。",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "storage",
+    "alarms",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:3210/*",
+    "http://127.0.0.1:8767/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.bilibili.com/list/ml1000003172",
+        "https://www.bilibili.com/list/ml1000003172?*",
+        "https://www.bilibili.com/list/ml1000003172/",
+        "https://www.bilibili.com/list/ml1000003172/?*",
+        "https://bilibili.com/list/ml1000003172",
+        "https://bilibili.com/list/ml1000003172?*",
+        "https://bilibili.com/list/ml1000003172/",
+        "https://bilibili.com/list/ml1000003172/?*"
+      ],
+      "js": [
+        "playlist-control.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "标签按任务分组",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}
