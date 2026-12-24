@@ -1,0 +1,14 @@
+name: tests
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node examples/manual-move.mjs
+      - run: node examples/crash-recovery.mjs
+      - run: npm test

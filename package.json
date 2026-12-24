@@ -1,0 +1,15 @@
+{
+  "name": "session-graph",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "demo": "node examples/manual-move.mjs && node examples/crash-recovery.mjs",
+    "test": "npm run test:extension && npm run test:helpers && npm run test:server",
+    "test:extension": "cd extensions/session-graph && node --test --test-reporter=dot \"test-*.mjs\"",
+    "test:helpers": "node --test --test-reporter=dot \"extensions/tab-*/test-*.mjs\"",
+    "test:server": "cd server && node --test --test-reporter=dot \"test/*.test.mjs\""
+  }
+}
