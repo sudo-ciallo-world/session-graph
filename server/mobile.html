@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Graph</title>
+<style>
+  :root{color-scheme:light dark;font:16px system-ui,sans-serif}
+  body{margin:0 auto;padding:16px;max-width:44rem;overflow-wrap:anywhere}
+  h1{font-size:1.25rem;margin:0 0 12px} h2{font-size:1rem;margin:0 0 8px}
+  section{padding:12px 0;border-top:1px solid GrayText}
+  p,ul,ol{margin:0 0 8px} li{margin:6px 0}
+  button,input,textarea{font:inherit;min-height:36px}
+  input,textarea{box-sizing:border-box;width:100%;margin:4px 0 8px}
+  li button{margin-inline-start:8px} #notice{min-height:1.4em}
+</style>
+<h1>Session Graph</h1>
+<p id="notice" role="status"></p>
+<form id="pair">
+  <label for="token">手机配对码</label>
+  <input id="token" type="password" autocomplete="off" required>
+  <button>连接</button>
+</form>
+<main id="view" hidden>
+  <section><h2>聚焦</h2><p id="focus"></p><p id="plan"></p><ol id="steps"></ol></section>
+  <section><h2>待处理</h2><ul id="pending"></ul></section>
+  <section><h2>等待中</h2><ul id="waiting"></ul></section>
+  <section><h2>收件箱</h2><ul id="inbox"></ul>
+    <form id="capture">
+      <label for="text">新收件</label>
+      <textarea id="text" rows="2" maxlength="2000" required></textarea>
+      <button>添加</button>
+    </form>
+  </section>
+  <button id="disconnect" type="button">断开连接</button>
+</main>
+<script src="/mobile.js" defer></script>
+</html>

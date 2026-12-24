@@ -1,0 +1,4 @@
+/.runtime/
+/.runtime-rehearsal-*/
+/node_modules/
+/pomodoro-*.before-phase1.txt
