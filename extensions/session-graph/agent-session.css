@@ -1,0 +1,62 @@
+:root { color: #24382f; background: #f7f9f7; font: 14px/1.55 system-ui, sans-serif; }
+* { box-sizing: border-box; letter-spacing: 0; }
+body { margin: 0; }
+button, input, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { padding: 6px 11px; border: 1px solid #bac9c0; border-radius: 5px; background: #fff; color: #274f40; cursor: pointer; }
+button:hover { background: #edf3ef; }
+button:disabled { color: #59665e; background: #eef1ee; cursor: default; }
+a { color: #286445; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid #267752; outline-offset: 3px; }
+::selection { color: #143b2b; background: #cae8d6; }
+input, textarea { border: 1px solid #bac9c0; border-radius: 5px; padding: 9px 10px; background: #fff; color: #24382f; caret-color: #267752; }
+input::placeholder, textarea::placeholder { color: #63716a; opacity: 1; }
+.app-header { height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid #d7dfdb; background: #fff; }
+.app-header strong { flex: 1; font-size: 16px; }
+.app-header img { display: block; }
+.workspace { display: grid; grid-template-columns: 276px minmax(0, 1fr); min-height: calc(100dvh - 58px); }
+.session-nav { padding: 18px 14px; border-right: 1px solid #d7dfdb; }
+.search-label { display: block; margin-bottom: 8px; font-weight: 600; }
+#search { width: 100%; margin-bottom: 12px; }
+#sessions { display: grid; gap: 3px; max-height: calc(100dvh - 300px); overflow: auto; scrollbar-color: #bdcdc2 transparent; }
+.session-row { width: 100%; min-height: 62px; padding: 10px; text-align: left; border-color: transparent; background: transparent; }
+.session-row[aria-current="true"] { background: #e8f1ea; border-color: #8db89b; }
+.session-row strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; overflow-wrap: anywhere; }
+.session-row small { display: block; color: #53685a; margin-top: 3px; }
+.settings { display: grid; gap: 10px; border-top: 1px solid #d7dfdb; margin-top: 18px; padding-top: 14px; font-size: 13px; }
+.settings label { display: flex; gap: 8px; align-items: center; }
+main { width: 100%; max-width: 1000px; min-width: 0; padding: 24px 32px 40px; margin: 0 auto; }
+.session-header { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; border-bottom: 1px solid #d7dfdb; padding-bottom: 20px; }
+.session-heading { min-width: 0; flex: 1 1 280px; }
+h1 { margin: 0 0 6px; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+#status { margin: 0; color: #53685a; font-size: 12px; }
+.task-actions { display: flex; align-items: start; flex-wrap: wrap; gap: 6px; }
+#notice { background: #fff5dc; color: #70491a; padding: 10px 12px; border: 1px solid #decba4; border-radius: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#messages { padding-top: 4px; }
+.message { padding: 22px 0; border-bottom: 1px solid #e1e7e2; scroll-margin-top: 20px; }
+.message header { display: flex; gap: 10px; color: #53685a; font-size: 12px; margin-bottom: 10px; font-weight: 600; }
+.message[data-role="user"] header { color: #315b81; }
+.message pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message:target { background: #edf5ee; }
+.message time { font-weight: 400; font-variant-numeric: tabular-nums; }
+#composer { padding-top: 24px; }
+#composer > label { display: block; margin-bottom: 8px; font-weight: 600; }
+#reply { width: 100%; min-height: 110px; max-height: 420px; resize: vertical; }
+.compose-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 8px; }
+#input-status { color: #53685a; font-size: 12px; overflow-wrap: anywhere; }
+#send { background: #286445; border-color: #286445; color: #fff; flex-shrink: 0; }
+#send:disabled { background: #e6ece8; border-color: #cbd5ce; color: #55665b; }
+#questions { display: grid; gap: 12px; }
+#questions:empty { display: none; }
+.question { border-bottom: 1px solid #d7dfdb; padding-bottom: 16px; margin-bottom: 16px; }
+.question p { margin: 0 0 8px; }
+.question-options { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 720px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .session-nav { border-right: 0; border-bottom: 1px solid #d7dfdb; padding: 12px 16px; }
+  #sessions { display: flex; max-height: 125px; gap: 6px; }
+  .session-row { flex: 0 0 210px; }
+  .settings { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 10px; margin-top: 10px; }
+  main { padding: 20px 16px 32px; }
+  .app-header { padding: 0 16px; }
+}

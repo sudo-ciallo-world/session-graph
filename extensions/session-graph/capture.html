@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inbox Capture · ChatGPT Session Graph</title>
+    <link rel="stylesheet" href="capture.css" />
+  </head>
+  <body>
+    <header class="capture-header">
+      <div class="brand-lockup">
+        <img src="icons/icon-32.png" width="28" height="28" alt="" />
+        <div>
+          <strong>ChatGPT Session Graph</strong>
+          <span>Inbox Capture</span>
+        </div>
+      </div>
+      <button id="open-graph" class="quiet-button" type="button">查看 Inbox</button>
+    </header>
+
+    <main class="capture-main">
+      <section class="capture-panel" aria-labelledby="capture-title">
+        <div class="panel-heading">
+          <div>
+            <h1 id="capture-title">先收进 Inbox</h1>
+            <p class="panel-description">原文先保存，再由快速整理加入全局图并参与任务归类。</p>
+          </div>
+          <span class="inbox-mark" aria-hidden="true">IN</span>
+        </div>
+
+        <label class="capture-label" for="capture-text">原始内容</label>
+        <textarea
+          id="capture-text"
+          autofocus
+          spellcheck="false"
+          placeholder="输入或粘贴临时想到的内容……\n支持多行长文本。Ctrl + Enter 提交。"
+        ></textarea>
+
+        <div class="capture-priority">
+          <span class="capture-label">手动优先级</span>
+          <div id="capture-priority"></div>
+        </div>
+        <div class="capture-footer">
+          <div class="backup-control">
+            <button id="choose-directory" class="quiet-button" type="button">Markdown 备份不可用</button>
+            <span id="backup-status" class="backup-status">Inbox 自动保存到扩展本地存储</span>
+          </div>
+          <button id="submit-capture" class="primary-button" type="button">保存到 Inbox</button>
+        </div>
+        <button id="open-full-capture" class="quiet-button full-capture-link" type="button">完整收集</button>
+        <p id="capture-notice" class="capture-notice" role="status" aria-live="polite"></p>
+      </section>
+
+      <aside class="capture-aside" aria-label="Capture 说明">
+        <div class="aside-block">
+          <span class="aside-label">保存顺序</span>
+          <ol>
+            <li>输入内容自动保存到扩展本地草稿</li>
+            <li>点击保存后写入 Inbox</li>
+            <li>Markdown 备份（已配置时）失败不影响 Inbox</li>
+          </ol>
+        </div>
+        <div class="aside-block">
+          <span class="aside-label">手动优先级</span>
+          <p>默认「无」，由 AI 按偏好文本自行判断。</p>
+          <p>选低 / 中 / 高后，AI 会参考你的判断，且不会把该任务排除。</p>
+        </div>
+        <div class="aside-block">
+          <span class="aside-label">快捷键</span>
+          <p><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd> 保存</p>
+          <p><kbd>Esc</kbd> 清空焦点</p>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="capture.js"></script>
+  </body>
+</html>

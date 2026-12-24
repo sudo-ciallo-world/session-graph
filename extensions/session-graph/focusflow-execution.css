@@ -1,0 +1,67 @@
+.sg-execution {
+  position: fixed; z-index: 90; top: 58px; right: 12px; bottom: 12px;
+  width: min(390px, calc(100vw - 24px)); overflow: auto; overscroll-behavior: contain;
+  padding: 18px; background: var(--surface, #fff); color: var(--text, #17231d);
+  border: 1px solid var(--line, #d9dfdb); border-radius: 12px;
+  box-shadow: 0 12px 36px #17231d20; font: 13px/1.6 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+.sg-execution[hidden] { display: none; }
+.sg-execution header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sg-execution h2 { font-size: 18px; margin: 0; }
+.sg-execution h3 { font-size: 15px; margin: 14px 0 6px; overflow-wrap: anywhere; }
+.sg-execution p { margin: 7px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sg-execution button {
+  cursor: pointer; border: 1px solid #b9c5bd; border-radius: 6px; padding: 7px 10px;
+  background: #f2f5f3; color: #17231d; font: inherit; text-align: left;
+}
+.sg-execution button:hover { background: #e5f3ec; }
+.sg-execution button:disabled { opacity: .65; cursor: wait; }
+.sg-execution :focus-visible { outline: 2px solid #1e7452; outline-offset: 2px; }
+.sg-execution button.sg-primary { background: #1e7452; color: #fff; border-color: #1e7452; }
+.sg-execution .sg-muted { color: #435048; font-size: 12px; }
+.sg-execution .sg-error { color: #a12d2d; }
+.sg-execution .sg-current { margin: 16px 0; padding: 0 0 14px; border-bottom: 1px solid #d9dfdb; }
+.sg-execution .sg-actions { display: flex; gap: 7px; flex-wrap: wrap; margin: 12px 0; }
+.sg-execution details { border-top: 1px solid #d9dfdb; margin-top: 12px; padding-top: 10px; }
+.sg-execution summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.sg-execution .sg-step { display: flex; align-items: flex-start; gap: 7px; margin: 8px 0; }
+.sg-execution .sg-step input { margin-top: 12px; accent-color: #1e7452; }
+.sg-execution .sg-step button { flex: 1; background: transparent; border-color: transparent; }
+.sg-execution .sg-step input:checked + button { text-decoration: line-through; color: #435048; }
+.sg-execution .sg-question { display: block; margin-top: 14px; }
+.sg-execution textarea { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; resize: vertical;
+  border: 1px solid #b9c5bd; border-radius: 5px; font: inherit; padding: 7px; color: #17231d; background: #fff; }
+.sg-execution a { color: #245c84; text-underline-offset: 3px; }
+.sg-execution .sg-conflict { background: #fff1dc; padding: 9px; }
+.sg-execution .sg-timer { font-variant-numeric: tabular-nums; color: #1e7452; }
+@media (max-width: 420px) {
+  .sg-execution { inset: 48px 0 0; width: auto; border-radius: 0; padding: 14px; }
+}
+.sg-progress-badge {
+  display: block; margin-top: 6px; padding: 2px 6px; cursor: pointer;
+  background: #e5f3ec; color: #17573e; border: 1px solid #b9c5bd; border-radius: 4px;
+  font: 11px/1.5 "Segoe UI", sans-serif;
+}
+.sg-progress-badge:focus-visible { outline: 2px solid #1e7452; outline-offset: 2px; }
+.semantic-node .sg-next-step {
+  display: block; width: 100%; box-sizing: border-box; margin: 8px 0 0; padding: 6px 0;
+  border: 0; border-top: 1px solid var(--line, #d9dfdb); border-radius: 0;
+  background: transparent; color: var(--text, #17231d); text-align: left;
+  font: 13px/1.5 "Segoe UI", "Microsoft YaHei UI", sans-serif; letter-spacing: 0;
+  overflow-wrap: anywhere; cursor: pointer;
+}
+.sg-next-step:focus-visible { outline: 2px solid #1e7452; outline-offset: 2px; }
+.sg-execution .sg-revision { margin: 16px 0; padding: 14px 0; border-block: 1px solid #d9dfdb; }
+.sg-execution .sg-revision-history { color: #435048; font-size: 12px; }
+
+/* Lean panel: current step, unfinished list, everything else folded under 更多. */
+.sg-execution .sg-current h3 { font-size: 16px; line-height: 1.5; }
+.sg-execution .sg-material h4 { margin: 14px 0 2px; font-size: 12px; color: #435048; font-weight: 600; }
+.sg-execution .sg-step { align-items: center; margin: 2px 0; }
+.sg-execution .sg-step input { margin-top: 0; }
+.sg-execution .sg-step button { padding: 5px 6px; }
+.sg-execution .sg-step button.sg-picked { background: #e5f3ec; font-weight: 600; }
+.sg-execution .sg-minutes { flex: none; color: #435048; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sg-execution .sg-finished .sg-step button, .sg-execution .sg-done { text-decoration: line-through; color: #8a958e; }
+.sg-execution .sg-more > summary { color: #435048; font-weight: 500; }
+.sg-execution .sg-more label { display: block; margin-top: 10px; }

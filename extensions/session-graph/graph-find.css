@@ -1,0 +1,42 @@
+/* 2026-12-11: 「在当前视图里找」 */
+.right-actions > .sg-find { position: relative; display: flex; align-items: center; gap: 6px; }
+.sg-find-input {
+  width: 180px; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong);
+  border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
+}
+.sg-find-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; width: 240px; }
+.sg-find-count { min-width: 2.5em; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sg-find-panel {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: 380px; max-height: 60vh; overflow: auto;
+  padding: 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+.sg-find-panel[hidden] { display: none; }
+.sg-find-option { display: flex; align-items: center; gap: 7px; padding: 4px 4px 8px; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.sg-find-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.sg-find-heading { padding: 10px 4px 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 650; }
+.sg-find-restore { flex: none; margin-left: auto; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.sg-find-restore:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+.sg-find-restore:disabled { opacity: .55; cursor: default; }
+.sg-find-note { padding: 4px 4px 8px; color: var(--muted); font-size: 12px; }
+.sg-find-list { margin: 0; padding: 0; list-style: none; }
+.sg-find-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px;
+  padding: 7px 4px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45;
+}
+.sg-find-row.is-jumpable { cursor: pointer; }
+.sg-find-row.is-jumpable:hover { background: var(--accent-soft); }
+.sg-find-title { min-width: 0; overflow-wrap: anywhere; }
+.sg-find-badge {
+  flex: none; padding: 1px 6px; border-radius: 6px; font-size: 11px;
+  background: var(--surface-soft); color: var(--muted); border: 1px solid var(--line);
+}
+.sg-find-badge[data-status="waiting"] { background: var(--amber-soft); color: var(--text); border-color: var(--amber); }
+.sg-find-badge[data-status="completed"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+/* 命中高亮，其余变淡 */
+body.sg-finding .gv-root :is(.gv-task, .gv-card:not(.gv-empty), .gv-foldbar, .gv-done-list li):not(.sg-find-hit),
+body.sg-finding .mind-node[data-node-id]:not(.sg-find-hit) { opacity: 0.32; }
+.sg-find-hit { outline: 2px solid var(--amber); outline-offset: 2px; }
+.sg-find-current { outline: 3px solid var(--accent); outline-offset: 2px; opacity: 1 !important; }
+.sg-find-why { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }

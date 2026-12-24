@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SessionGraph</title>
+  <link rel="stylesheet" href="core-sidepanel.css">
+</head>
+<body>
+  <!-- 2026-11-20 sidebar v5: same look as the approved demo (sg-sidebar-v5.html). Old theme sidepanel.css is no longer loaded. -->
+  <header class="sb-head">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="4" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="4" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 7.2L10 4.8M6 8.8L10 11.2" stroke="currentColor" stroke-width="1.4"/></svg>
+    </span>
+    <strong>Session Graph</strong>
+    <button id="open-full-graph" class="ghost-icon" type="button" title="打开主面板" aria-label="打开主面板">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M9 3h4v4M13 3L7.5 8.5M12 9.5V13H3V4h3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </header>
+  <main class="sb-body">
+    <button id="core-outage" class="alert-red" type="button" title="点一下重新连接" hidden></button>
+    <div id="core-notices" class="notices" role="status"></div>
+    <section id="page-card" class="page-card" aria-label="当前网页">
+      <div class="lbl">当前网页</div>
+      <div id="page-card-title" class="ttl">读取中…</div>
+      <div class="acts">
+        <button id="page-branch-wait" class="btn tonal" type="button" disabled>设为等待中</button>
+        <button id="page-prioritize" class="btn" type="button" disabled title="让这个任务排到整理队列最前面">插队生成本网页的树</button>
+      </div>
+    </section>
+    <section class="sb-sec" aria-label="待处理">
+      <div class="sec-head"><span class="pill honey">待处理 · <span id="pending-count">0</span></span><span id="pending-frozen" class="frozen-note" hidden></span></div>
+      <div id="pending-list-items" class="cards" data-empty="没有要你处理的"></div>
+    </section>
+    <section class="sb-sec" aria-label="等待中">
+      <span class="pill wait">等待中 · <span id="waiting-list-count">0</span></span>
+      <div id="waiting-list-items" class="cards" data-empty="没有在等的"></div>
+    </section>
+    <details id="info-list" class="info">
+      <summary>闲置中 <span id="info-count" class="count">0</span><span class="arw" aria-hidden="true">›</span></summary>
+      <div id="info-list-items" class="info-rows"></div>
+    </details>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="core-sidepanel.js"></script>
+</body>
+</html>

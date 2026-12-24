@@ -1,0 +1,81 @@
+@import url("./pending-source.css");
+
+.task-console {
+  --tc-ink: #21342f;
+  --tc-muted: #54625c;
+  --tc-line: #d7dfdb;
+  color: var(--tc-ink);
+  font: 14px/1.5 system-ui, sans-serif;
+  letter-spacing: 0;
+  min-width: 0;
+}
+.task-console * { box-sizing: border-box; letter-spacing: 0; }
+.task-console .tc-header { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 16px 0; }
+.task-console h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+.task-console h3 { margin: 0 0 10px; font-size: 16px; }
+.task-console h4 { margin: 6px 0 10px; font-size: 15px; overflow-wrap: anywhere; }
+.task-console button { border: 1px solid #bac9c0; border-radius: 5px; padding: 6px 12px; color: #274f40; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.task-console button:hover { background: #edf3ef; }
+.task-console button:disabled { cursor: default; color: #5b6560; background: #eef0ee; }
+.task-console :focus-visible { outline: 2px solid #267752; outline-offset: 3px; }
+.task-console ::selection { color: #143b2b; background: #cae8d6; }
+.task-console .tc-accept { color: #fff; background: #286445; border-color: #286445; }
+.task-console .tc-accept:hover { background: #194e33; }
+.task-console .tc-section { padding: 16px 0; border-top: 1px solid var(--tc-line); }
+.task-console .tc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; align-items: start; }
+.task-console .tc-card { border: 1px solid var(--tc-line); border-radius: 6px; padding: 14px; background: #fff; min-width: 0; }
+.task-console .tc-pending .tc-card { background: var(--pending-bg); border-color: var(--pending-line); color: var(--pending-ink); }
+.task-console .tc-waiting .tc-card { background: #f3f6f8; border-color: #ccd6dd; }
+.task-console .tc-reviewed .tc-card { background: #f0f7f2; }
+.task-console .tc-meta { color: var(--tc-muted); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+.task-console .tc-pending .tc-meta,
+.task-console .tc-pending dt { color: var(--pending-muted); }
+.task-console .tc-title { display: flex; align-items: baseline; gap: 6px; }
+.task-console .tc-title > span { min-width: 0; overflow-wrap: anywhere; }
+.task-console .tc-title .pending-source-logo { align-self: flex-start; margin-top: 4px; }
+/* Web chats read like the FocusFlow overlay: white card, brand-coloured logo and stripe. */
+.task-console .tc-card:is([data-source-kind="gpt_web"], [data-source-kind="claude_web"]) {
+  --pending-mark: var(--pending-accent);
+  background: var(--pending-base); color: var(--pending-ink);
+  border-color: color-mix(in srgb, var(--pending-ink) 13%, var(--pending-base));
+  box-shadow: inset 3px 0 var(--pending-accent);
+}
+.task-console .tc-card:is([data-source-kind="gpt_web"], [data-source-kind="claude_web"]) .tc-meta {
+  color: color-mix(in srgb, var(--pending-accent) 72%, var(--pending-ink));
+}
+.task-console .tc-pending summary { color: var(--pending-mark); }
+.task-console .tc-preview { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 110px; overflow: auto; }
+.task-console details { border-top: 1px solid var(--tc-line); padding-top: 8px; }
+.task-console summary { cursor: pointer; font-size: 13px; color: #345e4a; }
+.task-console dl { margin: 12px 0 0; }
+.task-console dt { font-size: 12px; color: var(--tc-muted); margin: 12px 0 3px; }
+.task-console dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+.task-console .tc-resume { font-variant-numeric: tabular-nums; }
+.task-console .tc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.task-console .tc-notice { margin: 0 0 12px; color: #79531b; white-space: pre-wrap; }
+.task-console .tc-empty { margin: 0; color: var(--tc-muted); font-size: 13px; }
+.task-console-page { margin: 0; padding: 20px 28px; background: #f7f9f7; }
+.task-console-page main { max-width: 1600px; margin: auto; }
+#session-tasks { margin: 0 14px; }
+#session-tasks .tc-header { padding: 12px 0; }
+#session-tasks h2 { font-size: 16px; }
+#session-tasks h3 { font-size: 13px; margin-bottom: 8px; }
+#session-tasks .tc-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#session-tasks .tc-section { padding: 12px 0; }
+#session-tasks .tc-card { padding: 10px; }
+#session-tasks .tc-preview { margin-bottom: 8px; }
+#session-tasks .tc-meta { margin-bottom: 4px; }
+#session-tasks .tc-actions { margin-top: 8px; }
+@media (max-width: 480px) {
+  .task-console-page { padding: 12px; }
+  .task-console h2 { font-size: 18px; }
+  .task-console .tc-header { gap: 8px; }
+}
+@media (prefers-color-scheme: dark) {
+  .task-console { --tc-ink: #ecf2ef; --tc-muted: #c4d1ca; --tc-line: #3c4942; }
+  .task-console-page { background: #171c1b; }
+  .task-console .tc-card { background: #202725; }
+  .task-console .tc-waiting .tc-card { background: #25313a; border-color: #4d626e; }
+  .task-console .tc-reviewed .tc-card { background: #203d30; }
+  .task-console .tc-pending .tc-card { background: var(--pending-bg); }
+}

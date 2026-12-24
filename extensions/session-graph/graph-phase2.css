@@ -1,0 +1,101 @@
+/* 2026-11-19 phase-2 card look (demo v4): subtract, don't restyle.
+   Loaded last so it only overrides what the demo removed or moved. */
+
+/* "紧急" reads as part of the title, before it. */
+.mind-node .node-title .title-urgent {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--tier-high);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+/* 11-20: titles are always shown in full (user: 标题不要省略，写全). */
+.mind-node .node-title {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  white-space: normal;
+}
+
+/* 11-20: chips wrap onto more lines so the 下级来源 summary is never hidden. */
+.mind-node .node-source {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 5px 4px;
+  margin-top: 10px;
+}
+.mind-node .node-source .source-chip { flex: 0 0 auto; }
+
+/* Done cards: title struck through and faded; hover brings them back. */
+.mind-node[data-status="resolved"]:not(:is([data-type="Task"], [data-type="Project"])) .node-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.mind-node[data-status="resolved"]:not(:is([data-type="Task"], [data-type="Project"])):not(:hover, .selected) {
+  opacity: 0.55;
+}
+
+/* 11-20 深夜：来源标签（和等待卡的提醒时间）放到卡片底部，不再挤在标题下面。 */
+.mind-node { display: flex; flex-direction: column; }
+.mind-node > .node-foot { margin-top: auto; padding-top: 14px; display: grid; gap: 6px; }
+.mind-node > .node-foot .node-source { margin-top: 0; }
+.mind-node .node-reminder { justify-self: start; display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 16px;
+  color: #8a5a12; background: color-mix(in srgb, #d99a2b 14%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, #d99a2b 45%, #fff);
+  font-variant-numeric: tabular-nums; }
+.mind-node .node-reminder::before { content: "⏰"; font-size: 9px; }
+.mind-node .node-reminder.due { color: #fff; background: #c2410c; box-shadow: none; }
+
+/* 11-20 深夜：两种连线一眼分开。
+   上下级 = 灰绿实线，下级那头一个圆点；前置 = 橙色虚线 + 箭头（先做 → 后做），线上常显「前置」。 */
+.relation-parent, .relation-hoisted { stroke: #93a69c; stroke-width: 1.6; stroke-dasharray: none; opacity: 1; }
+.relation-layer .relation-child-dot { fill: #93a69c; stroke: none; }
+.relation-secondary.relation-dependson { stroke: #d07a12; stroke-width: 2; stroke-dasharray: 7 5; opacity: 1; }
+.relation-layer marker#task-dependency-arrow path { fill: #d07a12; }
+.relation-label-layer .relation-label { fill: #a35f0c; font-size: 9px; }
+
+/* 11-20 v2：线多了会叠在一起 → 悬停（或选中）一张卡，只亮它自己的线，其余淡出。
+   亮线从「上级 / 先做」流向「下级 / 后做」（流 3 轮就停，不常驻动画），相关卡片头上冒标签。 */
+.relation-layer .relation-parent-ring { fill: #fff; stroke: #93a69c; stroke-width: 2; }
+.relation-label-layer .relation-label { font-size: 9.5px; font-weight: 750; fill: #9a4f06;
+  paint-order: stroke; stroke: #fff1dc; stroke-width: 11px; stroke-linejoin: round; }
+.relation-layer path, .relation-label-layer text { transition: opacity .18s ease, stroke-width .18s ease; }
+.relation-layer.focused path:not(.lit), .relation-label-layer.focused text:not(.lit) { opacity: .1; }
+.relation-layer path.relation-parent.lit { stroke: #0f9d8a; stroke-width: 2.8; marker-end: url(#task-child-dot-lit);
+  animation: relation-flow-solid .7s linear 3; }
+.relation-layer path.relation-dependson.lit { stroke: #ea580c; stroke-width: 2.8; marker-end: url(#task-dependency-arrow-lit);
+  animation: relation-flow .6s linear 4; }
+.relation-layer .relation-child-dot.lit { fill: #0f9d8a; }
+.relation-layer marker path.lit { fill: #ea580c; }
+@keyframes relation-flow-solid { from { stroke-dasharray: 12 6; stroke-dashoffset: 0; } to { stroke-dasharray: 12 6; stroke-dashoffset: -18; } }
+@keyframes relation-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -12; } }
+
+.mind-node[data-rel-self] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px color-mix(in srgb, #0f9d8a 55%, transparent), 0 8px 22px rgb(15 60 50 / .16); }
+.mind-node[data-rel]:not(.drop-after)::after { position: absolute; top: -11px; right: 14px; z-index: 5; pointer-events: none;
+  padding: 0 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; line-height: 19px; letter-spacing: .04em; color: #fff;
+  box-shadow: 0 0 0 2px #fff, 0 4px 10px rgb(0 0 0 / .18); animation: relation-pop .22s cubic-bezier(.34, 1.56, .64, 1); }
+.mind-node[data-rel="parent"]:not(.drop-after)::after { content: "↑ 上级"; background: linear-gradient(135deg, #14b8a6, #0f766e); }
+.mind-node[data-rel="child"]:not(.drop-after)::after { content: "↓ 下级"; background: linear-gradient(135deg, #2dd4bf, #0d9488); }
+.mind-node[data-rel="before"]:not(.drop-after)::after { content: "① 先做"; background: linear-gradient(135deg, #fb923c, #ea580c); }
+.mind-node[data-rel="after"]:not(.drop-after)::after { content: "② 后做"; background: linear-gradient(135deg, #f472b6, #db2777); }
+@keyframes relation-pop { from { transform: translateY(4px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .relation-layer path.lit, .mind-node[data-rel]::after { animation: none; }
+}
+
+/* 图例里的两种线 */
+.legend-line { display: inline-block; width: 26px; height: 8px; margin-right: 6px; vertical-align: middle; position: relative; }
+.legend-line::before { content: ""; position: absolute; left: 0; right: 4px; top: 3.5px; border-top: 1.6px solid #93a69c; }
+.legend-hint { display: block; margin-top: 4px; font-size: 10.5px; line-height: 1.4; color: #64748b; max-width: 200px; }
+.legend-line.parent { background: radial-gradient(circle at 3px 4px, #fff 1.6px, #93a69c 1.7px 3px, transparent 3.1px); }
+.legend-line.parent::before { left: 6px; }
+.legend-line.parent::after { content: ""; position: absolute; right: 0; top: 1px; width: 6px; height: 6px; border-radius: 50%; background: #93a69c; }
+.legend-line.dependency::before { border-top: 2px dashed #d07a12; right: 6px; }
+.legend-line.dependency::after { content: ""; position: absolute; right: 0; top: 0; border-left: 7px solid #d07a12; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }

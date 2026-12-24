@@ -1,0 +1,87 @@
+.node-details { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; }
+.node-details > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.node-details .node-summary { display: block; max-height: none; margin-block: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.node-details .node-provenance { color: var(--muted); margin-block: 6px; }
+.node-details[open] > .accept-node { display: inline-flex; align-items: center; }
+.mind-node .node-topline { padding-right: 24px; }
+.mind-node .collapse-node { top: 10px; right: 8px; transform: none; opacity: 1; }
+.mind-node .task-routing { display: flex; margin-top: 8px; }
+/* Execution route: a quiet pill with its own chevron instead of the native,
+   oversized browser control. Shared by cards and the Inbox list. */
+.execution-route {
+  appearance: none; -webkit-appearance: none;
+  max-width: 100%; min-width: 0; height: 24px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 80%, transparent); border-radius: 999px;
+  padding: 0 24px 0 10px; font: inherit; font-size: 11px; font-weight: 650; line-height: 22px; color: var(--text);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%2389938e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat right 8px center / 10px,
+    color-mix(in srgb, var(--surface) 72%, transparent);
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+.execution-route:hover:not(:disabled) { border-color: var(--accent); }
+.execution-route:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+.execution-route:disabled { cursor: default; opacity: 0.55; }
+.execution-route option { color: var(--text); background: var(--surface); }
+.mind-node .execution-prompt-editor, .mind-node .execution-prompt-editor > summary { font-size: 12px; line-height: 1.5; }
+.mind-node .execution-prompt-editor { border: 0; padding-inline: 0; background: transparent; }
+.mind-node .node-type-label { color: var(--node-color); }
+.mind-node .node-icon { background: transparent; }
+/* Anchored to the canvas column (not the window), above the shortcut hint. */
+.canvas-column { position: relative; }
+.graph-legend {
+  position: absolute; bottom: 40px; right: 12px; z-index: 25; width: 214px; max-width: calc(100% - 24px);
+  max-height: calc(100% - 60px); overflow: auto; background: color-mix(in srgb, var(--surface) 94%, transparent);
+  color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px 9px;
+  box-shadow: var(--shadow); font-size: 11px; line-height: 1.5; backdrop-filter: blur(6px);
+}
+.graph-legend:not([open]) { width: auto; padding-block: 5px; }
+.graph-legend > summary { cursor: pointer; font-weight: 700; color: var(--muted); list-style-position: inside; }
+.graph-legend[open] > summary { color: var(--text); }
+.legend-group { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 8px; }
+.legend-group > strong { flex-basis: 100%; font-weight: 600; color: var(--quiet); font-size: 10px; }
+.legend-group .source-chip { font-size: 10px; padding-block: 1px; }
+.legend-item { display: inline-flex; gap: 5px; align-items: center; }
+.legend-item > i { display: inline-block; width: 14px; height: 14px; padding: 0; border-radius: 3px; }
+.legend-state { border: 1px solid var(--line); }
+.legend-state.current { outline: 2px solid var(--accent); }
+.legend-state.waiting { border: 2px dashed var(--amber); }
+.legend-state.accepted { border: 2px solid var(--accent); }
+.legend-state.accepted::after { content: "✓"; color: var(--accent); display: block; line-height: 9px; font-style: normal; }
+.legend-type { background: var(--node-color); }
+@media (prefers-color-scheme: dark) {
+  [data-type="Project"], [data-type="Task"], [data-type="NextAction"] { --node-color: var(--accent); }
+  [data-type="Question"], [data-type="Hypothesis"] { --node-color: var(--amber); }
+  [data-type="Goal"], [data-type="Conclusion"] { --node-color: var(--blue); }
+  [data-type="Decision"], [data-type="Branch"] { --node-color: var(--purple); }
+}
+.inbox-draft-status:has(.execution-route) { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+/* "I already did it" sits last and quiet, so answering stays the primary action. */
+.priority-question .manual-complete { order: 99; justify-self: end; border-style: dashed; color: var(--accent-ink); }
+/* Details show only on the selected card; no toggle row. */
+.node-details > summary { display: none; }
+.node-details:not([open]) { display: none; }
+.web-focus-group.source-jump { position: relative; display: inline-flex; margin-top: 0; }
+.source-jump > .source-chip { cursor: pointer; }
+.source-jump > .source-chip[aria-busy="true"] { opacity: .6; }
+/* Card titles always show in full and wrap onto as many lines as they need. */
+.mind-node .node-title { display: block; white-space: normal; overflow: visible; text-overflow: clip; -webkit-line-clamp: unset; }
+/* Reasoning cards: the type must read at a glance, independent of the
+   priority background and left rail. A filled type tag plus a top band in the
+   type colour; the doubled class beats the priority border-color rule. */
+.mind-node.mind-node:is([data-type="Question"], [data-type="Conclusion"], [data-type="Decision"], [data-type="NextAction"]) {
+  border-top: 3px solid var(--node-color);
+}
+.mind-node:is([data-type="Question"], [data-type="Conclusion"], [data-type="Decision"], [data-type="NextAction"]) .node-type-label {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 4px;
+  background: var(--node-color); color: var(--surface); opacity: 1;
+  font-size: 10.5px; font-weight: 780; line-height: 1.5;
+}
+.mind-node:is([data-type="Question"], [data-type="Conclusion"], [data-type="Decision"], [data-type="NextAction"]) .node-icon {
+  background: color-mix(in srgb, var(--node-color) 16%, transparent);
+}
+.mind-node[data-type="Question"] .node-type-label::before { content: "?"; margin-right: 4px; }
+.mind-node[data-type="Conclusion"] .node-type-label::before { content: "="; margin-right: 4px; }
+.mind-node[data-type="Decision"] .node-type-label::before { content: "\2713"; margin-right: 4px; }
+.mind-node[data-type="NextAction"] .node-type-label::before { content: "\2192"; margin-right: 4px; }
+

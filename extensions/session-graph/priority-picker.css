@@ -1,0 +1,24 @@
+/* Shared styling for the manual-priority control. Every surface that can set or
+   display a priority loads this file, so the control looks the same in the
+   capture window, the Inbox rail, and the node editors. */
+
+.priority-picker { display: inline-flex; gap: 4px; }
+.priority-choice {
+  min-width: 40px; border: 1px solid var(--line-strong); border-radius: 7px;
+  padding: 5px 10px; background: var(--surface); color: var(--muted);
+  cursor: pointer; font-size: 10px; font-weight: 700;
+}
+.priority-choice:hover { border-color: var(--accent); color: var(--text); }
+.priority-choice.active { border-color: var(--accent); background: var(--accent); color: white; }
+.priority-choice.low.active { border-color: #7a8b84; background: #7a8b84; }
+.priority-choice.medium.active { border-color: #b07d1f; background: #b07d1f; }
+.priority-choice.high.active { border-color: var(--danger); background: var(--danger); }
+.priority-picker.compact .priority-choice { min-width: 30px; padding: 2px 6px; font-size: 9px; }
+
+.priority-user-badge {
+  display: inline-flex; align-items: center; border-radius: 999px;
+  padding: 1px 7px; font-size: 8px; font-weight: 760; white-space: nowrap;
+}
+.priority-user-badge.low { background: #eef1f0; color: #55635c; }
+.priority-user-badge.medium { background: #fdf3e0; color: #8a6015; }
+.priority-user-badge.high { background: #fdeceb; color: #9d2d29; }

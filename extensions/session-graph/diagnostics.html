@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session Graph · 运行诊断</title>
+  <link rel="stylesheet" href="diagnostics.css">
+</head>
+<body>
+  <header><h1>运行诊断</h1><button id="refresh" type="button">刷新</button></header>
+  <main>
+    <p id="status" role="status">读取中</p>
+    <section><h2>任务与同步</h2><dl id="sync"></dl></section>
+    <section><h2>提醒与操作</h2><dl id="reminders"></dl></section>
+    <section><h2>TaskQuay / Vikunja / Herdr</h2><dl id="queue"></dl></section>
+    <details><summary>同步冲突与近期事件</summary><pre id="details"></pre></details>
+  </main>
+  <script type="module" src="diagnostics.js"></script>
+</body>
+</html>

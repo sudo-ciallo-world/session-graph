@@ -1,0 +1,69 @@
+.sg-recovery-toggle, .sg-acceptance-status button, .sg-recovery-panel button {
+  font: inherit; font-size: 12px; color: #175c42; background: #f4f8f6;
+  border: 1px solid #c4d6cc; border-radius: 6px; padding: 7px 10px; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0;
+}
+.sg-recovery-toggle:hover, .sg-recovery-panel button:hover { background: #e5efe9; }
+.sg-recovery-panel button:disabled, .sg-acceptance-status button:disabled { opacity: .55; cursor: wait; }
+.sg-recovery-panel :focus-visible, .sg-recovery-toggle:focus-visible {
+  outline: 2px solid #176b4a; outline-offset: 2px;
+}
+.sg-acceptance-status {
+  position: fixed; z-index: 110; bottom: 38px; left: 12px;
+  max-width: calc(100% - 24px); display: flex; align-items: center; gap: 12px;
+  padding: 9px 12px; border: 1px solid #b7cbbf; border-radius: 8px;
+  background: #fff; color: #243f31; box-shadow: 0 5px 18px #17261e1f;
+  font: 12px/1.5 "Segoe UI", sans-serif;
+}
+.sg-acceptance-status[hidden], .sg-recovery-panel[hidden] { display: none; }
+.sg-recovery-panel {
+  position: fixed; z-index: 100; top: 64px; right: 10px; bottom: 70px;
+  width: min(420px, calc(100% - 20px)); box-sizing: border-box; padding: 16px;
+  background: #fff; border: 1px solid #c8d5cd; border-radius: 10px;
+  box-shadow: 0 10px 36px #17261e26; color: #17221d;
+  display: flex; flex-direction: column; gap: 12px; font: 13px/1.5 "Segoe UI", sans-serif;
+}
+.sg-recovery-panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sg-recovery-panel h2 { font-size: 18px; margin: 0; }
+.sg-recovery-panel label { display: grid; gap: 5px; }
+.sg-recovery-panel input, .sg-recovery-panel select {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; font: inherit;
+  border: 1px solid #b7c4bd; border-radius: 5px; background: #fff; color: #17221d;
+}
+.sg-recovery-panel input::placeholder { color: #65716b; }
+.sg-recovery-results { overflow: auto; min-height: 0; scrollbar-color: #b7c4bd #f5f7f6; }
+.sg-recovery-row { padding: 13px 0; border-bottom: 1px solid #d8dfdb; }
+.sg-recovery-row h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.sg-recovery-row p { margin: 5px 0 9px; color: #53655b; overflow-wrap: anywhere; }
+.sg-recovery-row button { min-height: 32px; }
+.sg-recovery-panel ::selection { background: #c9e6d6; }
+@media (max-width: 480px) {
+  .sg-acceptance-status { gap: 6px; padding: 8px; }
+  .sg-acceptance-status span { min-width: 0; overflow-wrap: anywhere; }
+  .sg-acceptance-status button { flex-shrink: 0; }
+}
+.sg-closure-row { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; cursor: pointer; }
+.sg-closure-row input { margin-top: 3px; width: auto; }
+.sg-closure-hint { margin: 0; color: #53655b; }
+.sg-recovery-panel .sg-closure-submit { align-self: flex-end; min-height: 34px; background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
+.sg-recovery-panel .sg-closure-submit:hover:not(:disabled) { background: #185a3c; }
+
+/* Web jump: a disabled jump must look disabled, and multi-chat tasks get a
+   caret that lists every conversation. */
+button[data-action="web-focus"]:disabled { opacity: .45; cursor: not-allowed; }
+.web-focus-group { position: relative; align-items: center; gap: 0; margin-top: 8px; }
+.web-focus-group > button { margin-top: 0 !important; }
+.web-focus-group > button[data-action="web-focus"] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.web-focus-group > .web-focus-more { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding-inline: 7px; }
+.web-focus-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 40;
+  display: flex; flex-direction: column; min-width: 180px; max-width: min(320px, 80vw);
+  padding: 4px; border: 1px solid var(--line, #d8d4cc); border-radius: 10px;
+  background: var(--surface, #fff); box-shadow: 0 8px 24px rgb(0 0 0 / .14);
+}
+.web-focus-menu > button {
+  border: 0; border-radius: 6px; padding: 6px 8px; background: transparent; color: inherit;
+  text-align: left; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.web-focus-menu > button:hover, .web-focus-menu > button:focus-visible { background: var(--node-soft, #f1ede6); }
+.web-focus-menu[hidden] { display: none; }

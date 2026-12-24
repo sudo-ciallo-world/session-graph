@@ -1,0 +1,253 @@
+.reward-dialog {
+  position: relative;
+  width: min(420px, calc(100vw - 24px));
+  max-width: none;
+  border: 1px solid color-mix(in srgb, var(--green, #2f7d5a) 34%, var(--line, #d9e2dc));
+  border-radius: 8px;
+  padding: 18px;
+  background: var(--surface, #fff);
+  color: var(--text, #17211d);
+  box-shadow: 0 22px 60px rgba(23, 35, 29, .25);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.reward-dialog::backdrop {
+  background: rgba(20, 29, 25, .26);
+}
+
+.reward-dialog h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.reward-task {
+  margin: 7px 0 0;
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.reward-hint {
+  margin: 5px 0 13px;
+  color: var(--muted, #66736c);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reward-options {
+  display: grid;
+  gap: 8px;
+}
+.reward-options[hidden] { display: none; }
+
+.reward-difficulty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  padding: 8px 0;
+  border: 0;
+  font-size: 12px;
+}
+
+.reward-difficulty label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reward-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  border: 1px solid var(--line, #d9e2dc);
+  border-radius: 8px;
+  padding: 11px 12px;
+  background: var(--surface, #fff);
+  color: var(--text, #17211d);
+  text-align: left;
+  cursor: pointer;
+}
+
+.reward-option:hover {
+  border-color: var(--green, #2f7d5a);
+  background: var(--green-soft, #eef8f2);
+}
+
+.reward-option:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
+.reward-option strong {
+  font-size: 12px;
+}
+
+.reward-option span {
+  color: var(--muted, #66736c);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.reward-status {
+  min-height: 16px;
+  margin: 10px 0 0;
+  color: var(--muted, #66736c);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.reward-status.pending {
+  color: var(--amber, #9b651f);
+}
+
+.reward-status.success {
+  color: var(--green, #2f7d5a);
+}
+
+.reward-status.error {
+  color: var(--red, var(--danger, #b94444));
+}
+
+.reward-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  color: var(--muted, #66736c);
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.reward-close:hover {
+  background: var(--green-soft, #eef8f2);
+}
+
+.reward-dialog h2 {
+  padding-right: 28px;
+}
+
+.reward-save,
+.reward-ack {
+  margin-top: 6px;
+  border: 1px solid var(--line, #d9e2dc);
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: var(--surface, #fff);
+  color: var(--text, #17211d);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.reward-save:hover,
+.reward-ack:hover {
+  background: var(--green-soft, #eef8f2);
+}
+
+.reward-close:disabled,
+.reward-save:disabled,
+.reward-ack:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
+.reward-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.reward-tier {
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: var(--surface-soft, #f2f5f3);
+  color: var(--text, #17211d);
+  font-weight: 700;
+}
+.reward-tier.tier-high { background: var(--green-soft, #e5f3ec); color: var(--green, #1e7452); }
+.reward-tier.tier-medium { background: var(--blue-soft, #e6f0f7); color: var(--blue, #316e98); }
+.reward-lock { font-size: 11px; }
+
+.reward-balance {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 0 0 12px;
+  border: 1px solid var(--line, #d9e2dc);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--surface-soft, #f7f9f8);
+}
+.reward-units { font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.reward-plays { font-size: 13px; font-weight: 700; color: var(--green, #2f7d5a); }
+.reward-balance[data-state="short"] .reward-plays { color: var(--amber, #a35f17); }
+.reward-balance[data-state="offline"] { display: block; }
+.reward-balance[data-state="offline"] .reward-plays { color: var(--muted, #66736c); font-weight: 600; }
+.reward-meter {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--green, #2f7d5a) var(--fill, 0%), var(--line, #d9e2dc) 0);
+}
+.reward-balance[data-state="short"] .reward-meter {
+  background: linear-gradient(90deg, var(--amber, #a35f17) var(--fill, 0%), var(--line, #d9e2dc) 0);
+}
+.reward-next { grid-column: 1 / -1; color: var(--muted, #66736c); font-size: 11px; }
+
+.reward-quantity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.reward-quantity[hidden] { display: none; }
+.reward-quantity-button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line, #d9e2dc);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+  color: var(--text, #17211d);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+.reward-quantity-button:hover:not(:disabled) { background: var(--green-soft, #eef8f2); }
+.reward-quantity-button:disabled { cursor: not-allowed; opacity: .45; }
+.reward-quantity-value {
+  min-width: 34px;
+  color: var(--text, #17211d);
+  font-size: 18px;
+  font-weight: 760;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-options .reward-option {
+  justify-items: center;
+  border-color: var(--green, #2f7d5a);
+  background: var(--green, #2f7d5a);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.reward-options .reward-option:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--green, #2f7d5a) 86%, #000);
+}
+.reward-options .reward-option:disabled {
+  border-color: var(--line, #d9e2dc);
+  background: var(--surface-soft, #f2f5f3);
+  color: var(--muted, #66736c);
+  cursor: not-allowed;
+  opacity: 1;
+}
+.reward-deduction { margin: 0 0 8px; color: var(--muted, #66736c); font-size: 11px; line-height: 1.5; }
+.reward-deduction p { margin: 0 0 6px; }
+.reward-deduction ol { margin: 0; padding-left: 22px; max-height: 150px; overflow-y: auto; }
+.reward-deduction li { margin: 4px 0; overflow-wrap: anywhere; }
+.reward-meta { display: block; color: var(--muted, #66736c); font-size: 11px; font-weight: 400; }

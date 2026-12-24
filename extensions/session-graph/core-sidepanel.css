@@ -1,0 +1,250 @@
+/* 2026-11-20 sidebar v5 — ported from the approved demo (sg-sidebar-v5.html).
+   待处理 = honey halo + task-priority tint; 等待中 = old-panel dashed cards; one notice shape. */
+:root {
+  color-scheme: light;
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --canvas: #f1f3f0; --surface: #ffffff; --tray: #edf0ec; --hover: #e6ebe7;
+  --text: #17221d; --text-2: #435048; --muted: #65716b; --quiet: #89938e; --line: #d8dfdb; --line-strong: #b7c4bd;
+  --accent: #176b4a; --accent-soft: #e0f1e9; --accent-ink: #0f5339;
+  --wait: #b26a1c; --wait-pill: #8b4a14; --wait-pill-ink: #ffffff;
+  --danger: #a53a3a; --danger-soft: #fae8e8;
+  --p-high-s: #ffe5e0; --p-med-s: #fff0d5; --p-low-s: #e6f4e9; --p-none-s: #ffffff;
+  --p-high-b: #d99b90; --p-med-b: #d5b474; --p-low-b: #a8d0b1; --p-none-b: #d8dfdb;
+  --t-high: #c9443a; --t-high-ink: #9d2d29; --t-med: #c98a1e; --t-low: #4f9a60; --t-none: #a3adb3;
+  --high-shadow: 0 6px 18px rgba(176, 58, 46, .14);
+  --src-web: #0f766e; --src-inbox: #0369a1; --src-cweb: #a3661c; --src-desk: #6d4fb3;
+  --honey: #d9822b; --honey-soft: #fff3e0; --honey-ink: #8a4b0f; --honey-line: #ebb26a; --honey-pill-ink: #ffffff;
+  --frozen-surface: linear-gradient(135deg, rgba(231,239,246,.96) 0%, rgba(241,245,249,.98) 52%, rgba(226,236,245,.96) 100%);
+  --frozen-border: #c5d6e6; --frozen-ink: #3d627d; --frozen-badge: rgba(255,255,255,.78);
+  --card-shadow: 0 2px 8px rgba(23,38,30,.06);
+  --toast-bg: #17231d; --toast-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: backup714; --surface: #1b211e; --tray: #1f2622; --hover: #28302c;
+    --text: #eef4f0; --text-2: #c4d1ca; --muted: #a0aba5; --quiet: #7d8982; --line: #303a35; --line-strong: #46534c;
+    --accent: #69d4a7; --accent-soft: #193b2d; --accent-ink: #8ce1bd;
+    --wait: #efb168; --wait-pill: #efb168; --wait-pill-ink: #2a1a08;
+    --danger: #ef8f8f; --danger-soft: #402020;
+    --p-high-s: #3a2220; --p-med-s: #352a17; --p-low-s: #1c2b21; --p-none-s: #1b211e;
+    --p-high-b: #7a3a33; --p-med-b: #6e5424; --p-low-b: #355c41; --p-none-b: #3a4540;
+    --t-high: #e0675c; --t-high-ink: #ffb4ab; --t-med: #d9a040; --t-low: #6fbf82; --t-none: #67736d;
+    --high-shadow: none;
+    --src-web: #4fc2b4; --src-inbox: #6cb8e6; --src-cweb: #e2b25c; --src-desk: #b39cf0;
+    --honey: #efb168; --honey-soft: #3d2918; --honey-ink: #f2c77e; --honey-line: #8a5a20; --honey-pill-ink: #2a1a08;
+    --frozen-surface: linear-gradient(135deg, rgba(28,42,58,.94) 0%, rgba(25,34,46,.97) 55%, rgba(28,42,58,.94) 100%);
+    --frozen-border: rgba(105,148,184,.42); --frozen-ink: #8cb8dc; --frozen-badge: rgba(34,48,64,.85);
+    --card-shadow: none;
+    --toast-bg: #eef4f0; --toast-ink: backup714;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: backup714; --surface: #1b211e; --tray: #1f2622; --hover: #28302c;
+  --text: #eef4f0; --text-2: #c4d1ca; --muted: #a0aba5; --quiet: #7d8982; --line: #303a35; --line-strong: #46534c;
+  --accent: #69d4a7; --accent-soft: #193b2d; --accent-ink: #8ce1bd;
+  --wait: #efb168; --wait-pill: #efb168; --wait-pill-ink: #2a1a08;
+  --danger: #ef8f8f; --danger-soft: #402020;
+  --p-high-s: #3a2220; --p-med-s: #352a17; --p-low-s: #1c2b21; --p-none-s: #1b211e;
+  --p-high-b: #7a3a33; --p-med-b: #6e5424; --p-low-b: #355c41; --p-none-b: #3a4540;
+  --t-high: #e0675c; --t-high-ink: #ffb4ab; --t-med: #d9a040; --t-low: #6fbf82; --t-none: #67736d;
+  --high-shadow: none;
+  --src-web: #4fc2b4; --src-inbox: #6cb8e6; --src-cweb: #e2b25c; --src-desk: #b39cf0;
+  --honey: #efb168; --honey-soft: #3d2918; --honey-ink: #f2c77e; --honey-line: #8a5a20; --honey-pill-ink: #2a1a08;
+  --frozen-surface: linear-gradient(135deg, rgba(28,42,58,.94) 0%, rgba(25,34,46,.97) 55%, rgba(28,42,58,.94) 100%);
+  --frozen-border: rgba(105,148,184,.42); --frozen-ink: #8cb8dc; --frozen-badge: rgba(34,48,64,.85);
+  --card-shadow: none;
+  --toast-bg: #eef4f0; --toast-ink: backup714;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 13px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* ---------- head ---------- */
+.sb-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand-mark { color: var(--accent); display: grid; place-items: center; flex: none; }
+.brand-mark svg { width: 16px; height: 16px; }
+.sb-head strong { font-size: 13.5px; font-weight: 720; }
+.ghost-icon { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.ghost-icon:hover { background: var(--hover); color: var(--text); }
+.ghost-icon svg { width: 15px; height: 15px; }
+
+.sb-body { padding: 12px 12px 36px; display: grid; gap: 14px; align-content: start; }
+
+/* ---------- outage + notices (one shape: round icon · one line · one action) ---------- */
+.alert-red { display: block; width: 100%; text-align: left; background: var(--danger-soft); color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: 10px; padding: 8px 11px; font-size: 12.5px; font-weight: 650; }
+.alert-red:hover { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.notices { display: grid; gap: 6px; }
+.notices:empty { display: none; }
+.notice { display: flex; align-items: center; gap: 9px; border-radius: 10px; padding: 7px 7px 7px 9px; min-height: 38px; font-size: 12.5px; }
+.notice .ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+.notice .ic svg { width: 13px; height: 13px; }
+.notice .txt { flex: 1; min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.notice .txt b { color: var(--text); font-weight: 700; }
+.notice .txt .q { color: var(--quiet); }
+.notice.round { background: var(--accent-soft); }
+.notice.round .ic { background: var(--accent); color: var(--surface); }
+.notice.model { background: color-mix(in srgb, var(--wait) 12%, transparent); }
+.notice.model .ic { background: color-mix(in srgb, var(--wait) 22%, transparent); color: var(--wait); }
+.n-btn { flex: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--surface); color: var(--accent-ink); border-radius: 7px; padding: 3px 9px; font-size: 12px; font-weight: 650; }
+.n-btn svg { width: 12px; height: 12px; }
+.n-btn:not(:disabled):hover { background: var(--hover); }
+.n-x { flex: none; width: 24px; height: 24px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.n-x:hover { background: color-mix(in srgb, var(--wait) 16%, transparent); color: var(--text); }
+.n-x svg { width: 12px; height: 12px; }
+
+/* ---------- buttons ---------- */
+.btn { min-height: 28px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); padding: 0 10px;
+  font-size: 12px; font-weight: 650; color: var(--text-2); white-space: nowrap; }
+.btn:not(:disabled):hover { background: var(--hover); color: var(--text); }
+.btn.tonal { background: color-mix(in srgb, var(--wait) 12%, transparent); border-color: color-mix(in srgb, var(--wait) 40%, transparent); color: var(--wait); }
+.btn.tonal:not(:disabled):hover { background: color-mix(in srgb, var(--wait) 20%, transparent); color: var(--wait); }
+
+/* ---------- current page ---------- */
+.page-card { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.page-card .lbl { font-size: 10.5px; color: var(--quiet); font-weight: 700; letter-spacing: .06em; }
+.page-card .ttl { font-size: 13px; font-weight: 650; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.page-card .ttl[data-empty] { color: var(--muted); font-weight: 560; }
+.page-card .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- sections: solid pill heads, as in the old panel ---------- */
+.sb-sec { display: grid; gap: 8px; }
+.pill { justify-self: start; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 10px;
+  font-size: 11.5px; font-weight: 760; font-variant-numeric: tabular-nums; }
+.pill.honey { background: var(--honey); color: var(--honey-pill-ink); }
+.pill.wait { background: var(--wait-pill); color: var(--wait-pill-ink); }
+.pill:has([data-zero]) { background: var(--tray); color: var(--quiet); }
+.cards { display: grid; gap: 8px; }
+.cards[data-empty]:empty::after { content: attr(data-empty); font-size: 11.5px; color: var(--quiet); padding: 0 2px; }
+
+/* ---------- cards: one 4px priority bar for all, so titles line up ---------- */
+.card { position: relative; display: grid; gap: 7px; width: 100%; text-align: left; min-width: 0; margin: 0;
+  border: 1px solid var(--p-none-b); border-left: 4px solid var(--t-none); border-radius: 9px;
+  background: var(--p-none-s); padding: 10px 12px 10px 11px; box-shadow: var(--card-shadow);
+  transition: transform .18s var(--ease), box-shadow .18s var(--ease), opacity .3s var(--ease); }
+/* 12-24: no full pink or yellow cards; the colour lives in the left bar only. */
+.card[data-p="high"] { border-left-color: var(--t-high); }
+.card[data-p="medium"] { border-left-color: var(--t-med); }
+/* 11-20 v5b: 低优先级不上底色（白底），只留左边细蓝线；只有高/中才有底色 */
+.card[data-p="low"] { border-left-color: var(--t-low); }
+.c-title { font-size: 13px; font-weight: 700; line-height: 1.42; min-height: 2.84em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card[data-p="extreme"] { border-color: color-mix(in srgb, var(--t-high) 45%, var(--p-none-b)); border-left: 6px solid var(--t-high); }
+.card[data-p="extreme"] .c-title { font-weight: 800; }
+.card[data-p="high"] .c-title { font-weight: 780; }
+.card[data-p="low"] .c-title, .card[data-p="none"] .c-title { color: var(--text-2); font-weight: 650; }
+.c-meta { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; color: var(--muted); }
+.c-meta .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 待处理: honey halo around the whole card */
+.card.ready:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(60,45,30,.12); }
+.card.ready.fresh { animation: halo 2.4s ease-in-out 3; }
+@keyframes halo {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--honey) 16%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--honey) 28%, transparent); }
+}
+.card.ready .c-meta .t { color: var(--honey-ink); }
+.ask { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; background: var(--honey-soft); color: var(--honey-ink);
+  border: 1px solid var(--honey-line); border-radius: 999px; padding: 0 8px; font-size: 10.5px; font-weight: 760; line-height: 1.75; }
+.ask::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--honey); }
+.ask.stuck { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.ask.stuck::before { background: var(--danger); }
+.card.leaving { opacity: 0; transform: translateX(16px); pointer-events: none; }
+
+/* a frozen pending card keeps the 悬浮窗 frost look instead of the halo */
+.card.frost { border-color: var(--frozen-border); background: var(--frozen-surface); box-shadow: none; animation: none; }
+.card.frost .c-title, .card.frost .c-meta, .card.frost .c-meta .t { color: var(--frozen-ink); }
+.ice-cap { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--frozen-border); border-radius: 6px;
+  padding: 0 7px; background: var(--frozen-badge); color: var(--frozen-ink); font-size: 10.5px; font-weight: 700; line-height: 1.6; }
+
+/* 等待中: old-panel card — dashed frame, solid priority bar, round button top-right */
+.card.wait { border-style: dashed; border-left-style: solid; padding-right: 40px; }
+.card.wait .c-meta .t { color: var(--wait); }
+.chev { position: absolute; top: 9px; right: 9px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted); display: grid; place-items: center; padding: 0; }
+.chev svg { width: 11px; height: 11px; }
+.chev:not(:disabled):hover { color: var(--text); border-color: var(--line-strong); }
+
+/* ---------- chips ---------- */
+.chip { flex: none; display: inline-flex; align-items: center; gap: 3px; border-radius: 5px; padding: 0 6px; font-size: 10.5px; font-weight: 720; white-space: nowrap; line-height: 1.75; }
+.chip svg { width: 11px; height: 11px; flex: none; }
+.schip { --src: var(--muted); background: color-mix(in srgb, var(--src) 12%, transparent); color: var(--src); }
+.schip.web { --src: var(--src-web); }
+.schip.inbox { --src: var(--src-inbox); }
+.schip.cweb { --src: var(--src-cweb); }
+/* 2026-12-24: one look per local Agent, same as the main panel and the Herdr sidebar. */
+.schip[data-agent] { --agent: #7b8794; --src: color-mix(in srgb, var(--agent) 62%, var(--text)); background: color-mix(in srgb, var(--agent) 13%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--agent) 42%, transparent); }
+.schip[data-agent="claude"] { --agent: #d97757; }
+.schip[data-agent="codex"] { --agent: #4c8df0; }
+.schip[data-agent="omp"] { --agent: #8f74dc; }
+.schip[data-agent="agy"] { --src: var(--text-2); border-color: transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #a142f4 35%, #ea4335 60%, #f29900 80%, #34a853) border-box; }
+.schip[data-agent="pi"] { --agent: #3fa37e; }
+.schip[data-agent="dsh"] { --agent: #c98a45; }
+.schip[data-agent="gemini"] { --agent: #4285f4; }
+.agent-mark .solid { fill: var(--agent); }
+.agent-mark .line { fill: none; stroke: var(--agent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.urg { color: var(--t-high-ink); box-shadow: inset 0 0 0 1px var(--t-high); }
+.urg::before { content: "!"; margin-right: 1px; }
+
+/* ---------- 仅供了解: idle agents + seen replies, one flat list ---------- */
+.info { border-top: 1px solid var(--line); padding-top: 10px; }
+.info > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.info > summary::-webkit-details-marker { display: none; }
+.info .count { background: var(--tray); border-radius: 999px; padding: 0 8px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.info .arw { margin-left: auto; transition: transform .2s var(--ease); }
+.info[open] .arw { transform: rotate(90deg); }
+.info-rows { margin-top: 10px; display: grid; gap: 4px; }
+.quiet { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 7px; background: var(--surface); border: 1px solid var(--line);
+  min-width: 0; width: 100%; margin: 0; text-align: left; font-size: 12px; }
+button.quiet:hover { background: var(--hover); }
+.quiet .qt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-2); }
+.quiet.arrive { animation: arrive .6s var(--ease); }
+@keyframes arrive { from { background: var(--honey-soft); } }
+.info-empty { margin: 0; font-size: 11.5px; color: var(--quiet); }
+
+/* ---------- toast ---------- */
+.toast { position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 50; border-radius: 10px; padding: 8px 12px;
+  background: var(--toast-bg); color: var(--toast-ink); box-shadow: 0 12px 30px rgba(23, 35, 29, .22); font-size: 12px; font-weight: 600;
+  opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s var(--ease), transform .2s var(--ease); }
+.toast.show { opacity: 1; transform: none; }
+.toast.error { background: var(--danger); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast, .card, .info .arw { transition: none; }
+  .card.ready.fresh, .quiet.arrive { animation: none; }
+}
+
+/* 2026-11-20 v5b: own tasks carry their 要我处理 rank like the overlay; an agent jump shows it is working. */
+.c-title .rank { margin-right: 6px; font-size: 11.5px; font-weight: 750; color: var(--honey-ink); font-variant-numeric: tabular-nums; }
+.card.jumping { opacity: .6; cursor: progress; }
+/* 11-20 v5c: 悬浮窗 origin chip; 待处理 header shows 「另有 N 条冻结」 like the overlay */
+.schip.desk { --src: var(--src-desk); }
+.sec-head { display: flex; align-items: center; gap: 8px; }
+.frozen-note { font-size: 11px; color: var(--quiet); }
+
+/* 11-20 深夜：等待卡显示提醒时间，到点变红 */
+.c-meta .remind { flex: none; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 16px;
+  color: #8a5a12; background: color-mix(in srgb, #d99a2b 14%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, #d99a2b 45%, #fff);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.c-meta .remind::before { content: "⏰ "; font-size: 9px; }
+.c-meta .remind.due { color: #fff; background: #c2410c; box-shadow: none; }
+
+/* 2026-12-24: every button answers the pointer. */
+.btn, .n-btn, .ghost-icon, .chev, button.quiet { transition: background-color .13s ease-out, border-color .13s ease-out, color .13s ease-out, transform .13s ease-out, box-shadow .13s ease-out; }
+.btn:not(:disabled):hover, .n-btn:not(:disabled):hover { border-color: var(--accent); background: var(--accent); color: var(--surface); transform: translateY(-1px); box-shadow: 0 4px 10px color-mix(in srgb, var(--accent) 24%, transparent); }
+.btn.tonal:not(:disabled):hover { border-color: var(--wait); background: var(--wait); color: var(--surface); box-shadow: 0 4px 10px color-mix(in srgb, var(--wait) 24%, transparent); }
+:is(.btn, .n-btn):not(:disabled):active { transform: scale(.97); box-shadow: none; }
+button.quiet:hover { border-color: var(--line-strong); }
+@media (prefers-reduced-motion: reduce) { .btn:not(:disabled):hover, .n-btn:not(:disabled):hover { transform: none; } }

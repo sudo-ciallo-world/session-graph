@@ -1,0 +1,30 @@
+.vikunja-status {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #cddcd6);
+  border-radius: 10px;
+  background: var(--green-soft, #eaf5ef);
+  color: var(--green, #1b7358);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.vikunja-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.vikunja-status a { color: inherit; font-weight: 750; text-underline-offset: 3px; }
+.vikunja-status button {
+  margin-left: auto;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.vikunja-status p { margin: 7px 0 0; overflow-wrap: anywhere; }
+.mind-node.waiting[data-vikunja-label]::before,
+.semantic-node.waiting[data-vikunja-label]::before { content: attr(data-vikunja-label); }
+[data-vikunja-phase="running"]::before { background: var(--green, #1b7358) !important; }
+[data-vikunja-phase="needs_review"] > .vikunja-status,
+[data-vikunja-phase="failed"] > .vikunja-status,
+[data-vikunja-phase="unknown"] > .vikunja-status { background: #fff4e6; border-color: #dbb783; color: #955818; }
+[data-vikunja-phase="stale"] > .vikunja-status { background: #f2f3f2; color: #626e68; }

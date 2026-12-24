@@ -1,0 +1,13 @@
+/* Skip layout/paint for offscreen turns. Tables are excluded because
+   ChatGPT wide tables overflow the message box and would be clipped. */
+[data-message-author-role]:not(:has(table)),
+article[data-testid^="conversation-turn"]:not(:has(table)) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+[data-message-author-role]:not(:has(table)) pre,
+[data-message-author-role]:not(:has(table)) .cm-editor {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}

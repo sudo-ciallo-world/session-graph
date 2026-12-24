@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { sessionFocusTarget, nodeFocusTarget, agentFocusByNode } from "./agent-focus.js";
+import { sidebarSnapshot } from "./sidebar-queue-bridge.js";
+import { emptyGraph, createUserNode } from "./graph-core.js";
+
+const made = createUserNode(emptyGraph(), { type: "Task", title: "TEST ONLY Agent" });
+const graph = made.graph, id = made.nodeId;
+const session = { id: "herdr:TEST_ONLY", paneId: "wTEST:p1", sessionId: "TEST_ONLY_session",
+  terminalId: "term_TEST", agent: "codex", state: "working", observedAt: Date.now(), open: true };
+graph.agentSessions = { [session.id]: session };
+graph.bindings[session.id] = { taskId: id };
+const before = JSON.stringify(graph);
+const focus = nodeFocusTarget(graph, id);
+assert.equal(focus.enabled, true);
+assert.deepEqual(focus.target, { paneId: "wTEST:p1", sessionId: "TEST_ONLY_session", terminalId: "term_TEST" });
+assert.deepEqual(agentFocusByNode(graph)[id], focus);
+assert.deepEqual(sidebarSnapshot(graph).rows[0].agentFocus, focus);
+assert.equal(JSON.stringify(graph), before, "navigation projection must not complete or accept tasks");
+assert.deepEqual(sessionFocusTarget({ sessionId: "TEST_ONLY_legacy" }).target, { sessionId: "TEST_ONLY_legacy" });
+assert.equal(sessionFocusTarget({ paneId: "wTEST:p1" }).enabled, false);
+assert.match(sessionFocusTarget({ open: false }).reason, /关闭/);
+assert.match(sessionFocusTarget({ dormant: true }).reason, /休眠/);
+assert.equal(nodeFocusTarget(graph, "missing"), null);
+graph.agentSessions.second = { ...session, id: "second", sessionId: "other" };
+graph.bindings.second = { taskId: id };
+assert.equal(nodeFocusTarget(graph, id).enabled, false, "ambiguous task never picks the first pane");
+graph.agentSessions.second.open = false;
+assert.deepEqual(nodeFocusTarget(graph, id), focus);
+session.open = false;
+assert.equal(nodeFocusTarget(graph, id).enabled, false);
+console.log("PASS Agent focus identity, legacy sessions, closed/dormant/missing/ambiguous, mirror, state preservation");

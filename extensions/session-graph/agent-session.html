@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Herdr 会话 · SessionGraph</title>
+  <link rel="stylesheet" href="agent-session.css">
+</head>
+<body>
+  <!-- Operate: a source reader within the existing light workbench. Sessions
+       remain task sources; viewing never acknowledges or accepts their results. -->
+  <header class="app-header">
+    <a href="graph.html" title="完整任务图"><img src="icons/icon-32.png" width="28" height="28" alt="SessionGraph"></a>
+    <strong>Herdr 会话</strong>
+    <button id="refresh" type="button">同步</button>
+    <a href="graph.html">任务图</a>
+  </header>
+  <div class="workspace">
+    <aside class="session-nav" aria-label="Agent 会话">
+      <label class="search-label" for="search">会话</label>
+      <input id="search" type="search" placeholder="搜索任务或 Agent" autocomplete="off">
+      <nav id="sessions"></nav>
+      <p id="empty-sessions" hidden>没有 Herdr Agent 会话</p>
+      <div class="settings">
+        <label><input id="auto-sync" type="checkbox">同步 Herdr 会话</label>
+        <label><input id="auto-semantic" type="checkbox">自动整理正文</label>
+      </div>
+    </aside>
+    <main>
+      <header class="session-header">
+        <div class="session-heading"><h1 id="title">选择会话</h1><p id="status" role="status"></p></div>
+        <div class="task-actions">
+          <button id="waiting" type="button" disabled>设为等待中</button>
+          <button id="ack" type="button" disabled>验收回复+任务</button>
+          <button id="accept" type="button" disabled>验收任务</button>
+        </div>
+      </header>
+      <p id="notice" role="status" hidden></p>
+      <section id="messages" aria-label="会话原文"></section>
+      <p id="empty-messages" hidden>此会话尚无消息</p>
+      <form id="composer">
+        <div id="questions"></div>
+        <label for="reply">回复</label>
+        <textarea id="reply" rows="4" placeholder="继续原会话" disabled></textarea>
+        <div class="compose-footer"><span id="input-status" role="status"></span>
+          <button id="resolve-send" type="button" hidden>已核对原会话</button>
+          <button id="send" type="submit" disabled>发送回复</button></div>
+      </form>
+    </main>
+  </div>
+  <script type="module" src="agent-session.js"></script>
+</body>
+</html>

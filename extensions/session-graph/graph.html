@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="waiting-reminders.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cognitive Graph</title>
+    <link rel="stylesheet" href="graph.css" />
+    <link rel="stylesheet" href="graph-card-details.css" />
+    <link rel="stylesheet" href="execution-editor.css" />
+    <link rel="stylesheet" href="priority-picker.css" />
+    <link rel="stylesheet" href="node-actions.css" />
+    <link rel="stylesheet" href="task-relations.css" />
+    <link rel="stylesheet" href="daily-goals.css" />
+    <link rel="stylesheet" href="graph-theme.css" />
+    <link rel="stylesheet" href="graph-phase2.css" />
+    <link rel="stylesheet" href="graph-groups.css" />
+    <link rel="stylesheet" href="graph-find.css" />
+    <script type="module" src="daily-goals.js"></script>
+  </head>
+  <body>
+    <!--
+      THESIS: 整个产品就是一张实时生长的认知思维导图，拒绝 dashboard 与聊天时间线。
+      OWN-WORLD: XMind 式浅色无限画布、克制语义色、细曲线关系、紧凑原生控件。
+      STORY: 用户在一张图里看清任务分叉与结论，直接编辑结构，再聚焦任意分支。
+      FIRST VIEWPORT: 顶部是一行轻量工具栏，余下空间全部交给可缩放、可拖动的任务图。
+      FORM: 单一思维导图编辑器；由用户明确指定的 XMind 操作模型决定。
+      FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+    -->
+    <svg class="icon-sprite" aria-hidden="true">
+      <symbol id="icon-project" viewBox="0 0 24 24">
+        <path d="M3.5 6.5h6l2 2h9v10h-17z" />
+      </symbol>
+      <symbol id="icon-goal" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="7.5" />
+        <circle cx="12" cy="12" r="3.2" />
+        <path d="M17.5 6.5 21 3m-4.2.7H21v4.2" />
+      </symbol>
+      <symbol id="icon-task" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="3" />
+        <path d="m8 12 2.4 2.4L16.8 8" />
+      </symbol>
+      <symbol id="icon-branch" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="2" />
+        <circle cx="18" cy="6" r="2" />
+        <circle cx="12" cy="18" r="2" />
+        <path d="M6 8v2c0 2 2 3 6 3s6-1 6-3V8M12 13v3" />
+      </symbol>
+      <symbol id="icon-question" viewBox="0 0 24 24">
+        <path d="M8.5 8.5a3.8 3.8 0 0 1 7.2 1.7c0 2.8-3.7 3-3.7 5.2" />
+        <path d="M12 19h.01" />
+      </symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24">
+        <path d="M12 3 21 20H3z" />
+        <path d="M12 9v5M12 17h.01" />
+      </symbol>
+      <symbol id="icon-hypothesis" viewBox="0 0 24 24">
+        <path d="M9 4h6m-5 0v5l-4.7 8.2A1.8 1.8 0 0 0 6.9 20h10.2a1.8 1.8 0 0 0 1.6-2.8L14 9V4" />
+        <path d="M7.5 15h9" />
+      </symbol>
+      <symbol id="icon-decision" viewBox="0 0 24 24">
+        <path d="M5 5h5v5H5zm9 9h5v5h-5zM14 5h5v5h-5zM5 14h5v5H5z" />
+        <path d="m6.5 16.5 1.2 1.2 2.8-3" />
+      </symbol>
+      <symbol id="icon-conclusion" viewBox="0 0 24 24">
+        <path d="M5 6h14M5 11h10M5 16h7" />
+        <path d="m15 17 2 2 3.5-4" />
+      </symbol>
+      <symbol id="icon-nextaction" viewBox="0 0 24 24">
+        <path d="M4 12h15m-5-5 5 5-5 5" />
+      </symbol>
+      <symbol id="icon-parked" viewBox="0 0 24 24">
+        <path d="M8 5v14M16 5v14" />
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="icon-focus" viewBox="0 0 24 24">
+        <path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19 13.5v-3l-2-.7a7 7 0 0 0-.8-1.9l.9-1.9L15 3.9l-1.9.9a7 7 0 0 0-1.9-.8L10.5 2h-3l-.7 2a7 7 0 0 0-1.9.8L3 3.9.9 6l.9 1.9a7 7 0 0 0-.8 1.9l-2 .7v3l2 .7a7 7 0 0 0 .8 1.9L.9 18 3 20.1l1.9-.9a7 7 0 0 0 1.9.8l.7 2h3l.7-2a7 7 0 0 0 1.9-.8l1.9.9 2.1-2.1-.9-1.9a7 7 0 0 0 .8-1.9z" transform="translate(2.5)" />
+      </symbol>
+      <symbol id="icon-fit" viewBox="0 0 24 24">
+        <path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5" />
+      </symbol>
+      <symbol id="icon-chevron" viewBox="0 0 24 24">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="10" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7.5V12l3 2" />
+      </symbol>
+      <symbol id="icon-src-web" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5" />
+      </symbol>
+      <symbol id="icon-src-agent" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+        <path d="m7.5 10 2.5 2-2.5 2M12.5 14.5h4" />
+      </symbol>
+      <symbol id="icon-src-inbox" viewBox="0 0 24 24">
+        <path d="M4 13.5 6.5 6h11l2.5 7.5V18H4z" />
+        <path d="M4 13.5h4.5l1 2h5l1-2H20" />
+      </symbol>
+      <symbol id="icon-src-manual" viewBox="0 0 24 24">
+        <path d="m5 19 1-4.5L15.5 5l3.5 3.5L9.5 18z" />
+        <path d="m13.5 7 3.5 3.5" />
+      </symbol>
+      <symbol id="icon-src-desk" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+        <path d="M3.5 9h17" />
+        <circle cx="6.8" cy="6.8" r=".9" />
+      </symbol>
+      <symbol id="icon-src-unknown" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5M12 16.5h.01" />
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-32.png" width="30" height="30" alt="" />
+        <div>
+          <h1>Cognitive Graph</h1>
+          <p id="sync-status">等待 ChatGPT 会话</p>
+        </div>
+      </div>
+
+      <div class="selection-actions" aria-label="节点操作"></div>
+
+      <div class="canvas-actions" aria-label="画布操作">
+        <button id="zoom-out" class="icon-button" type="button" aria-label="缩小">−</button>
+        <span id="zoom-value" class="zoom-value">100%</span>
+        <button id="zoom-in" class="icon-button" type="button" aria-label="放大">+</button>
+        <button id="fit-graph" class="icon-button" type="button" aria-label="适应画布">
+          <svg><use href="#icon-fit"></use></svg>
+        </button>
+      </div>
+
+      <div class="right-actions">
+        <button id="review-toggle" class="toolbar-button" type="button" aria-expanded="false" aria-controls="review-rail">排序变化<strong id="review-toggle-count" hidden></strong></button>
+        <span id="semantic-status" class="semantic-status" role="status" aria-live="polite">
+          读取中
+        </span>
+        <details id="toolbar-more" class="toolbar-more">
+          <summary class="toolbar-button">更多</summary>
+          <div id="toolbar-more-menu" class="toolbar-more-menu" role="group" aria-label="更多操作">
+            <select id="view-filter" class="example-picker" aria-label="视图过滤">
+              <option value="open">当前网页与活跃 Agent</option>
+              <option value="all">全部节点（含历史）</option>
+              <option value="archived">仅已归档（已验收）</option>
+            </select>
+            <button id="toggle-accepted" class="toolbar-button" type="button" aria-pressed="false">显示已验收/已完成</button>
+            <button id="settings-button" class="toolbar-button" type="button">
+              <svg><use href="#icon-settings"></use></svg>
+              模型与统计
+            </button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 2026-12-23: new tasks come from the overlay; the inbox rail stays closed. -->
+      <aside id="priority-rail" class="priority-rail" aria-label="收件箱" hidden>
+        <header class="rail-header">
+          <div>
+            <h2>收件箱</h2>
+            <p id="priority-status" class="rail-status"></p>
+          </div>
+          <span id="priority-count" class="rail-count">0</span>
+        </header>
+        <section id="inbox-panel" class="rail-panel inbox-panel">
+          <div class="inbox-heading">
+            <div>
+              <h3>新任务</h3>
+            </div>
+            <button id="open-capture-page" class="rail-link" type="button">独立页面</button>
+          </div>
+          <p id="inbox-summary" class="inbox-draft-status"></p>
+          <button id="inbox-show-current" class="rail-link" type="button">查看 收件箱 的当前任务与分支</button>
+          <textarea id="quick-inbox-text" class="quick-inbox-text" placeholder="输入或粘贴内容……"></textarea>
+          <div class="quick-inbox-priority">
+            <span class="inbox-priority-label">手动优先级</span>
+            <div id="quick-inbox-priority"></div>
+          </div>
+          <button id="save-quick-inbox" class="toolbar-button primary inbox-submit" type="button">保存到 收件箱</button>
+          <p id="quick-inbox-draft-status" class="inbox-draft-status">输入中自动保存到扩展本地存储</p>
+          <div id="inbox-list" class="inbox-list"></div>
+          <details class="excluded-section">
+            <summary class="excluded-head"><strong>等待与未显示任务</strong><span id="inbox-other-count" class="excluded-count">0</span></summary>
+            <div id="inbox-other-list" class="inbox-list"></div>
+          </details>
+          <details id="inbox-history" class="excluded-section">
+            <summary class="excluded-head">
+              <strong>收件箱 完成历史</strong>
+              <span id="inbox-history-count" class="excluded-count">0</span>
+            </summary>
+            <div id="inbox-history-list" class="inbox-list"></div>
+          </details>
+        </section>
+      </aside>
+
+      <section class="canvas-column">
+        <div id="status-filter" class="task-filter">
+          <button id="task-filter-toggle" class="toolbar-button task-filter-toggle" type="button" aria-expanded="false" aria-controls="task-filter-panel">筛选</button>
+          <div id="task-filter-panel" class="task-filter-panel" role="group" aria-label="按属性筛选任务" hidden></div>
+        </div>
+        <main id="viewport" class="viewport" tabindex="0">
+          <div id="camera" class="camera">
+            <svg id="relation-layer" class="relation-layer" aria-hidden="true"></svg>
+            <svg id="relation-label-layer" class="relation-label-layer" aria-hidden="true"></svg>
+            <div id="graph-layer" class="graph-layer"></div>
+          </div>
+          <div id="empty-state" class="empty-state" hidden>
+            <div class="empty-mark">
+              <svg><use href="#icon-branch"></use></svg>
+            </div>
+            <h2>认知图会在这里生长</h2>
+            <p>打开 ChatGPT 会话后，原始消息只作为证据保存；任务、问题、结论和下一步会通过增量 Patch 加入图中。</p>
+            <button id="empty-add" class="toolbar-button primary" type="button">手动创建第一个任务</button>
+          </div>
+          <div class="canvas-hint">拖动画布 · 滚轮平移 · Ctrl + 滚轮缩放 · Enter 同级 · Tab 子级 · Shift 框选 · Ctrl+点击多选 · A 验收 · C 折叠</div>
+        </main>
+      </section>
+
+      <aside id="review-rail" class="review-rail" aria-label="优先级评审记录" hidden>
+        <header class="review-header">
+          <div>
+            <h2>排序变化</h2>
+          </div>
+          <span id="review-model" class="review-model">未运行</span>
+        </header>
+        <p id="review-summary" class="review-summary">每次评审的移动和理由会显示在这里。</p>
+        <div id="priority-changes" class="priority-changes"></div>
+        <section class="questions-section">
+          <div class="section-heading">
+            <h3>需要你判断</h3>
+            <span id="question-count" class="section-count">0</span>
+          </div>
+          <div id="priority-question-list" class="priority-question-list"></div>
+        </section>
+      </aside>
+    </div>
+
+    <aside id="settings-drawer" class="settings-drawer" hidden>
+      <div class="drawer-heading">
+        <div>
+          <h2>AI 整理与 Capture 设置</h2>
+          <p>配置模型职责、优先级偏好、收件箱 备份和待确认修改。</p>
+        </div>
+        <button id="close-settings" class="icon-button" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <a href="diagnostics.html" target="_blank" rel="noopener">运行诊断</a>
+      <section class="metrics-section">
+        <dl class="metrics-grid" hidden>
+          <div><dt>连接中</dt><dd id="metric-active">0</dd></div>
+          <div><dt>调用</dt><dd id="metric-calls">0</dd></div>
+          <div><dt>Token</dt><dd id="metric-tokens">0</dd></div>
+          <div><dt>平均耗时</dt><dd id="metric-duration">—</dd></div>
+          <div><dt>平均间隔</dt><dd id="metric-interval">—</dd></div>
+          <div><dt>失败</dt><dd id="metric-failures">0</dd></div>
+        </dl>
+        <div id="recent-calls" class="recent-calls" hidden></div>
+      
+        <h3 class="usage-heading">每天 AI 用量：快速 / 重整 / 细拆</h3>
+        <div id="daily-usage" class="daily-usage"><p class="usage-empty">读取中…</p></div>
+      </section>
+
+      <section class="settings-section">
+        <div class="settings-section-heading">
+          <div>
+            <h3>手动整理</h3>
+            <p>分别使用当前已保存的快速整理模型和 15 轮全局重整模型执行一次。</p>
+          </div>
+        </div>
+        <div class="manual-organize-grid">
+          <div class="manual-organize-item">
+            <button id="run-quick-organize" class="toolbar-button primary" type="button">快速整理一次</button>
+            <button id="retry-failed-content" class="toolbar-button" type="button">重试失败正文</button>
+            <p id="quick-organize-status" class="manual-organize-status idle">快速整理尚未开始</p>
+          </div>
+          <div class="manual-organize-item">
+            <button id="run-reorganization" class="toolbar-button" type="button">15 轮整理一次</button>
+            <p id="manual-reorganization-status" class="manual-organize-status idle">15 轮整理尚未开始</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section preference-section">
+        <div class="settings-section-heading">
+          <div>
+            <h3>优先级偏好文本</h3>
+            <p>AI 会读取它来评审当前打开会话中的全部 Task。</p>
+          </div>
+          <span id="priority-review-count" class="settings-badge">未评审</span>
+        </div>
+        <textarea id="priority-preferences" rows="12" spellcheck="false"></textarea>
+        <p class="settings-help">本地备份：<button id="priority-backup-path" type="button" style="overflow-wrap:anywhere;text-align:left">尚未导出</button></p>
+        <div class="settings-inline-actions">
+          <button id="export-priority-backup" class="toolbar-button" type="button">同步本地偏好文件</button>
+          <label class="toolbar-button">从文件恢复到编辑框<input id="import-priority-backup" type="file" accept=".md,.txt" hidden></label>
+        </div>
+        <p class="settings-help">统一保存到 notes\session-priority。实际修改时，旧版按被修改且备份的具体时间留档；相同内容不重复备份，不弹另存为。点击路径打开目录，再用“从文件恢复到编辑框”选择旧版，检查后保存。未连接后台时先保留在扩展本地。AI 建议只追加，不整段覆盖。</p>
+        <div class="settings-inline-actions">
+          <button id="save-priority-preferences" class="toolbar-button primary" type="button">保存偏好</button>
+          <span id="priority-preferences-status" class="settings-help"></span>
+        </div>
+      </section>
+
+      <section id="priority-diff-section" class="settings-section priority-diff-section" hidden>
+        <div class="settings-section-heading">
+          <div>
+            <h3>待确认的规则修改</h3>
+            <p id="priority-diff-summary"></p>
+          </div>
+          <span class="settings-badge pending">待确认</span>
+        </div>
+        <p id="priority-diff-reason" class="settings-help"></p>
+        <div id="priority-diff" class="priority-diff"></div>
+        <div class="settings-inline-actions">
+          <button id="apply-priority-diff" class="toolbar-button primary" type="button">确认并 Apply</button>
+          <button id="dismiss-priority-diff" class="toolbar-button" type="button">暂不采用</button>
+        </div>
+      </section>
+
+      <section class="settings-section capture-settings-section">
+        <div class="settings-section-heading">
+          <div>
+            <h3>收件箱采集</h3>
+            <p>收件箱 和未提交内容默认保存在扩展本地存储；Markdown 文件备份仅在已配置时尝试。</p>
+          </div>
+        </div>
+        <div class="settings-inline-actions">
+          <button id="choose-backup-directory" class="toolbar-button" type="button">保存时选择 Markdown 文件</button>
+          <span id="backup-directory-status" class="settings-help">保存时会弹出文件保存框</span>
+        </div>
+      </section>
+      <section class="settings-section">
+        <div class="settings-section-heading">
+          <div>
+            <h3>私有云同步</h3>
+            <p>仅通过 Tailscale 同步任务结构和 收件箱；不上传聊天正文、Evidence、附件或 Cookie。</p>
+          </div>
+        </div>
+        <label>
+          Session Graph 云端地址
+          <input id="cloud-sync-endpoint" type="url" autocomplete="off"
+            placeholder="http://100.x.x.x:8780" />
+        </label>
+        <label>
+          同步令牌
+          <input id="cloud-sync-token" type="password" autocomplete="new-password" />
+        </label>
+        <p id="cloud-sync-status" class="model-config-status">未启用</p>
+        <div class="settings-inline-actions">
+          <button id="cloud-sync-connect" class="toolbar-button primary" type="button">授权并连接</button>
+          <button id="cloud-sync-now" class="toolbar-button" type="button">立即同步</button>
+          <button id="cloud-sync-disable" class="toolbar-button danger-quiet" type="button">停用</button>
+        </div>
+      </section>
+      <section class="settings-section role-models-section">
+        <div class="settings-section-heading">
+          <div>
+            <h3>三个模型：快速 / 重整 / 细拆</h3>
+            <p>后台真正在用的就这三个，改了下一次调用起生效。「执行小步」和悬浮窗「细拆」是同一个。</p>
+          </div>
+        </div>
+        <div id="role-models" class="role-models"><p class="usage-empty">读取中…</p></div>
+      </section>
+      <details class="legacy-model-forms">
+        <summary>旧的自定义 API 设置（新后台已不用，留着备查）</summary>
+      <form id="model-form" class="model-form">
+        <label>
+          模型来源
+          <select id="model-provider">
+            <option value="api">自定义 API（OpenAI 兼容）</option>
+          </select>
+        </label>
+
+        <div id="endpoint-settings" class="endpoint-settings">
+          <label>
+            推荐预设
+            <select id="model-preset">
+              <option value="">自定义</option>
+              <option value="gemini-3.7-flash-high">Gemini 3.7 Flash High · 高思考</option>
+              <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview</option>
+            </select>
+          </label>
+          <label>
+            Base URL
+            <input id="model-base-url" type="url" autocomplete="off" />
+          </label>
+          <label>
+            模型名称
+            <input id="model-name" type="text" autocomplete="off" />
+          </label>
+          <label>
+            API Keys（第一行主用，后续行 fallback）
+            <textarea id="model-api-keys" rows="4" autocomplete="off" spellcheck="false"></textarea>
+          </label>
+          <div class="form-row three">
+            <label>
+              思考设置
+              <select id="model-reasoning" title="无：不发送思考参数，使用模型默认值。disabled：明确关闭思考，需接口支持。">
+                <option value="">无</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+                <option value="disabled">disabled（关闭思考）</option>
+              </select>
+            </label>
+            <label>
+              Temperature
+              <input id="model-temperature" type="number" min="0" max="2" step="0.1" />
+            </label>
+            <label>
+              最大并发
+              <select id="model-max-concurrency">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+              </select>
+            </label>
+          </div>
+          <label class="check-row">
+            <input id="model-strict-schema" type="checkbox" />
+            <span>使用严格 JSON Schema</span>
+          </label>
+          <p class="credential-note">Key 仅保存在当前 Chrome profile 的扩展本地存储，不进入 Graph、Evidence、源码或日志。</p>
+        </div>
+
+        <p id="model-config-status" class="model-config-status"></p>
+        <div class="drawer-actions">
+          <button id="rebuild-relations" class="toolbar-button danger-quiet" type="button">AI 重建整图关系</button>
+          <span class="action-spacer"></span>
+          <button id="test-model" class="toolbar-button" type="button">测试连接</button>
+          <button class="toolbar-button primary" type="submit">保存并解析</button>
+        </div>
+      </form>
+      <section class="settings-section reorganization-section">
+        <div class="settings-section-heading">
+          <div>
+            <h3>周期全局重整</h3>
+            <p>每 15 个全局已完成 Assistant 回复，独立审视全部当前打开会话。</p>
+          </div>
+          <span id="reorganization-counter" class="settings-badge">0 / 15</span>
+        </div>
+        <form id="reorganization-form" class="reorganization-form">
+          <label>
+            重整模型来源
+            <select id="reorganization-provider">
+              <option value="api">自定义 API（OpenAI 兼容）</option>
+            </select>
+          </label>
+          <div id="reorganization-endpoint-settings" class="endpoint-settings">
+            <label>
+              Base URL
+              <input id="reorganization-base-url" type="url" autocomplete="off" />
+            </label>
+            <label>
+              模型名称
+              <input id="reorganization-model" type="text" autocomplete="off" />
+            </label>
+            <label>
+              API Keys（第一行主用，后续行 fallback）
+              <textarea id="reorganization-api-keys" rows="3" autocomplete="off" spellcheck="false"></textarea>
+            </label>
+            <div class="form-row three">
+              <label>
+                思考设置
+                <select id="reorganization-reasoning" title="无：不发送思考参数，使用模型默认值。disabled：明确关闭思考，需接口支持。">
+                  <option value="">无</option>
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                  <option value="xhigh">xhigh</option>
+                  <option value="disabled">disabled（关闭思考）</option>
+                </select>
+              </label>
+              <label>
+                Temperature
+                <input id="reorganization-temperature" type="number" min="0" max="2" step="0.1" />
+              </label>
+              <label>
+                最大并发
+                <select id="reorganization-max-concurrency">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                </select>
+              </label>
+            </div>
+            <label class="check-row">
+              <input id="reorganization-strict-schema" type="checkbox" />
+              <span>使用严格 JSON Schema</span>
+            </label>
+          </div>
+          <p id="reorganization-status" class="model-config-status"></p>
+          <div class="settings-inline-actions">
+            <button id="test-reorganization" class="toolbar-button" type="button">测试重整模型</button>
+            <button class="toolbar-button primary" type="submit">保存重整设置</button>
+          </div>
+        </form>
+      </section>
+      </details>
+
+      <section class="settings-section logic-section">
+        <div class="settings-section-heading">
+          <div>
+            <h3>整体整理逻辑</h3>
+            <p>快速整理负责增量整理和排序评审；重整理负责周期全局重整和全局简报；细拆负责执行小步；收件箱 只保存原文。具体模型见上面「三个模型」。</p>
+          </div>
+        </div>
+        <dl class="logic-list">
+          <div><dt>当前范围</dt><dd>全部当前打开会话</dd></div>
+          <div><dt>优先级显示</dt><dd>全局平铺 · 高 / 中 / 低三档</dd></div>
+          <div><dt>规则修改</dt><dd>问题 → 下一次更新生成 Diff → 手动 Apply</dd></div>
+          <div><dt>收件箱</dt><dd>保存原文，任务另行整理</dd></div>
+        </dl>
+      </section>
+    </aside>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="graph.js"></script>
+    <script type="module" src="graph-groups-view.js"></script>
+    <script type="module" src="graph-find.js"></script>
+  </body>
+</html>
