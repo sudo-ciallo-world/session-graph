@@ -28,7 +28,7 @@ export function cardStates(store, ids) {
 
 /** 从 `starts` 往下，和主面板「没做完」同一条规则：哪些卡没被收掉（scope），其中哪些该显示（kept）。 */
 function openCards(store, starts, stopAt, tasksOnly = false) {
-  const { nodes, children } = store.visibleTree;
+  const { nodes, children, savedRefs } = store.visibleTree;
   const sessions = store.readRows(`SELECT id,version,data FROM sessions INDEXED BY sessions_state WHERE deleted=0
     AND source IN ('herdr','web') AND state IN ('open','working','idle','blocked','done','dormant')`);
   const live = new Set(), current = new Set();
@@ -55,10 +55,21 @@ function openCards(store, starts, stopAt, tasksOnly = false) {
   for (const id of order) {
     const { data } = nodes.get(id);
     if (kept.has(id) || tasksOnly && !isTask(data) && kept.has(data.parentId)) continue;
-    const saved = refsOf.get('refs:' + id);
-    const refs = [...data.user?.messageRefs ?? [], ...(saved ? JSON.parse(saved.data).refs : data.auto?.messageRefs) ?? []];
-    if (!(OWN.has(data.source?.createdBy) || current.has(id) || data.status === 'waiting' ||
-      refs.some(ref => ref?.messageId && live.has(ref.conversationId)))) continue;
+    if (!(OWN.has(data.source?.createdBy) || current.has(id) || data.status === 'waiting')) {
+      // Cache source ids, never the open/closed decision. Missing rows use the
+      // current node's automatic references. An explicit empty list overrides it.
+      const active = ref => ref?.messageId && live.has(ref.conversationId);
+      if (!data.user?.messageRefs?.some(active)) {
+        const cache = store.db.isTransaction ? null : savedRefs;
+        let refs = cache?.get(id);
+        if (refs === undefined) {
+          const row = refsOf.get('refs:' + id);
+          refs = row ? (JSON.parse(row.data).refs ?? []).filter(ref => ref?.messageId).map(ref => ref.conversationId) : null;
+          cache?.set(id, refs);
+        }
+        if (!(refs ? refs.some(cid => live.has(cid)) : data.auto?.messageRefs?.some(active))) continue;
+      }
+    }
     for (let at = id; at && at !== stopAt && !kept.has(at); at = nodes.get(at)?.data.parentId) kept.add(at);
   }
   return { sessions, scope, kept };

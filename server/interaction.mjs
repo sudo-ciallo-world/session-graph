@@ -1133,7 +1133,19 @@ export function applySource(store, { type, payload, receipt, at = store.clock(),
       if (typeof payload.focusTarget[key] === 'string') next[key] = payload.focusTarget[key];
   }
   const herdr = kind === 'herdr', enteringWork = herdr && state === 'working' && session.state !== 'working';
-  const endingWork = herdr && session.state === 'working' && ['idle', 'done'].includes(state);
+  // 2026-12-24: `state` is the agent's own turn; `background` = its command or child still runs after the reply.
+  if (herdr && type === 'presence') {
+    if (typeof payload.focused === 'boolean') next.herdrFocused = payload.focused;
+    if (payload.background === true && ['idle', 'done'].includes(state)) next.background = true;
+    else delete next.background;
+  }
+  // The change feed can coalesce a whole short turn into one unseen completion.
+  // Only an inventory with a real pane identity supplies a focus bit.
+  const unseenEdge = herdr && type === 'presence' && payload.focused === false &&
+    state === 'done' && session.state !== 'done' && !['closed','dormant'].includes(session.state);
+  const endingWork = herdr && (unseenEdge || session.state === 'working' && ['idle', 'done'].includes(state));
+  const viewed = herdr && type === 'presence' && state === 'idle' &&
+    (session.state === 'done' || payload.focused === true && session.herdrFocused === false);
   if (herdr && !old?.data) next.workTracking = true;
   if (herdr && !String(next.sessionId || '').startsWith('unreported:') &&
       (state === 'working' || session.state === 'working'))
@@ -1273,7 +1285,7 @@ export function applySource(store, { type, payload, receipt, at = store.clock(),
       next.latestReplyAt = at;
     }
   }
-  if (endingWork && !heartbeat) {
+  if (endingWork && !heartbeat && !viewed) {
     const value = { nodeId: cardId, conversationId: id, title: next.title, sourceKind: 'agent',
       section: 'attention', status: 'done', messageId: `work-round:${next.finishedWorkRound}`,
       workRound: next.finishedWorkRound, completedAt: at, preview: '已完成，未读到回复原文',
@@ -1284,7 +1296,7 @@ export function applySource(store, { type, payload, receipt, at = store.clock(),
     const value = { nodeId: cardId, conversationId: id,
       title: next.title, sourceKind: 'agent', section: 'attention', status: 'blocked', messageId: `blocked:${at}`, completedAt: at };
     ops.push(operation('meta', pendingId, pending, { value: { ...value, ...replyDetails(value, next, card?.data) } }));
-  } else if (herdr && (state === 'working' || (state === 'idle' && session.state === 'done')) && pending?.data) {
+  } else if (herdr && (state === 'working' || viewed) && pending?.data) {
     ops.push(operation('meta', pendingId, pending, null)); // seen in Herdr, or the user answered it
   }
   ops.push(operation('sessions', id, old, next));

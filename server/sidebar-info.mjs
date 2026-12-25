@@ -50,7 +50,7 @@ export function sidebarInfo(store) {
   // (188 of them) and running agents (visible in Herdr anyway) stay out.
   const frozenNode = nodeId => { const node = nodeId && store.row('nodes', nodeId)?.data; return !!node && nodeState(node) === 'frozen'; };
   for (const { id, data } of agents.values()) {
-    if (data.state !== 'idle' || frozenNode(data.nodeId)) continue;
+    if (data.state !== 'idle' || data.background || frozenNode(data.nodeId)) continue;
     const node = data.nodeId ? store.row('nodes', data.nodeId)?.data : null;
     const visible = !hidden(node) && node.visible !== false;
     const details = replyDetails({ sourceKind: 'agent', conversationId: id, title: (visible && node.title) || data.title }, data, visible ? node : null);

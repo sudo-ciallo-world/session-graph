@@ -9,7 +9,7 @@ const stateOf = row => row.dormant || row.tokens?.session_parked === 'true' ? 'd
 
 export function herdrReader({ store, request, coldDirectory, onError = () => {}, notify = () => {} }) {
   const abort = new AbortController(), jobs = new Map();
-  let cursor, running, caughtUp = false, retryDelay = 1000;
+  let cursor, running, caughtUp = false, retryDelay = 1000, awaitingFinish = false;
   const unreadable = new Map();
   const enabled = () => store.row('meta', 'ctg:herdr-sources:v1')?.data?.value?.enabled !== false;
   function waitEnabled() {
@@ -72,6 +72,7 @@ export function herdrReader({ store, request, coldDirectory, onError = () => {},
   }
   async function inventory(list) {
     if (!enabled() || !list?.complete || !Array.isArray(list.sessions)) return;
+    awaitingFinish = list.sessions.some(row => !childParent(row) && stateOf(row) === 'working');
     const known = new Set(), behind = [];
     for (const row of list.sessions) {
       if (typeof row.id !== 'string' || !row.id) continue;
@@ -83,10 +84,12 @@ export function herdrReader({ store, request, coldDirectory, onError = () => {},
         continue;
       }
       const state = stateOf(row), before = store.row('sessions', row.id)?.data;
-      apply('presence', row, { state, agent: row.agent,
+      const observed = apply('presence', row, { state, agent: row.agent, background: row.background === true,
+        focused: row.focused,
         observedAt: state !== before?.state ? list.observedAt ?? store.clock() : before?.observedAt });
       if (state !== before?.state) notify(row.id, state);
-      if (before?.state === 'working' && ['idle','done'].includes(state)) void content(row);
+      if (['idle','done'].includes(state) && (before?.state === 'working' ||
+          (state === 'done' && before?.state !== 'done' && !observed?.ignored))) void content(row);
       else if (!caughtUp && before && ['idle','done'].includes(state)) behind.push(row);
     }
     // A reply that finished while this service was down never shows working -> idle; read those once per start.
@@ -105,8 +108,11 @@ export function herdrReader({ store, request, coldDirectory, onError = () => {},
         // One waiting HTTP connection, no timer while Taskquay is healthy.
         // A change reads one inventory and touches changed rows only.
         const started = Date.now();
-        const result = await request('/herdr/changes', { after: cursor, waitSeconds: 20 }, abort.signal);
-        if (result.changed && enabled()) await inventory(await request('/herdr/sessions', {}, abort.signal));
+        // Reconcile on a quiet timeout only while a turn is outstanding. A
+        // lost final event must not keep the last working inventory forever.
+        const result = await request('/herdr/changes', { after: cursor, waitSeconds: awaitingFinish ? 8 : 20 }, abort.signal);
+        if ((result.changed || awaitingFinish && Date.now() - started >= 7500) && enabled())
+          await inventory(await request('/herdr/sessions', {}, abort.signal));
         cursor = result.seq; retryDelay = 1000;
         if (!result.changed && Date.now() - started < 1000) await sleep(5000, null, { signal: abort.signal });
       } catch (error) {

@@ -212,13 +212,22 @@ export class Store extends EventEmitter {
   }
   readRows(sql, ...args) { return this.db.prepare(sql).all(...args).map(row => ({ id: row.id, ...parse(row) })); }
   /** 整份优先级（约 77 万字）。给只读的地方用：同一个版本只解析一次，拿到的不要改。 */
-  priorityValue() {
-    if (this.db.isTransaction) return this.row('meta', 'graph:priority')?.data?.value ?? {};
+  prioritySnapshot() {
+    // The version column shares a very large record with the full graph.
+    // The committed clock is a cheap fence for all writes, including replay.
+    if (this.db.isTransaction) {
+      const row = this.row('meta', 'graph:priority');
+      return { version: row?.version ?? 0, value: row?.data?.value ?? {} };
+    }
+    const seq = this.now().seq;
+    if (this.priorityRead?.seq === seq) return this.priorityRead;
     const version = this.db.prepare("SELECT version FROM meta WHERE id='graph:priority'").get()?.version ?? 0;
     if (this.priorityRead?.version !== version)
       this.priorityRead = { version, value: this.row('meta', 'graph:priority')?.data?.value ?? {} };
-    return this.priorityRead.value;
+    this.priorityRead.seq = seq;
+    return this.priorityRead;
   }
+  priorityValue() { return this.prioritySnapshot().value; }
   tree() {
     return (this.visibleTree ??= new VisibleTree(this.db)).value(this.now().seq);
   }
@@ -231,12 +240,12 @@ export class Store extends EventEmitter {
   }
   taskList(full = false) {
     return (this.visibleTree ??= new VisibleTree(this.db)).taskList(this.now().seq,
-      this.tiers(), this.row('meta', 'graph:priority')?.data?.value?.items, full);
+      this.tiers(), this.priorityValue().items, full);
   }
   // 每张开着的项目/任务实际按哪一档看待：任务下面的跟任务，主题大类里的跟大类。
   tiers() {
-    const version = this.db.prepare("SELECT version FROM meta WHERE id='graph:priority'").get()?.version ?? 0;
-    return this.briefTree().tiers(version, () => this.row('meta', 'graph:priority')?.data?.value);
+    const { version, value } = this.prioritySnapshot();
+    return this.briefTree().tiers(version, () => value);
   }
   reviewTaskList() {
     return (this.visibleTree ??= new VisibleTree(this.db)).reviewTasks();

@@ -81,7 +81,8 @@ export function overlayView(store, { omitSessions = false } = {}) {
     .map(({ id, data }) => ({ id, nodeId: data.nodeId, title: data.title, state: data.state,
       source: data.source, url: data.url, inbox: data.inbox,
       agent: data.agent || '', paneId: data.paneId || '', sessionId: data.sessionId || '',
-      terminalId: data.terminalId || '', open: data.open, dormant: data.dormant }));
+      terminalId: data.terminalId || '', open: data.open, dormant: data.dormant,
+      ...(data.background === true && { background: true }) }));
   const projects = Object.fromEntries(
     store.readRows(`SELECT id,data FROM nodes WHERE deleted=0 AND json_extract(data,'$.type')='Project'`)
       .map(({ id, data }) => [id, { title: data.title || '', parentId: data.parentId || null }])

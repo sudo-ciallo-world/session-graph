@@ -37,6 +37,7 @@ export class VisibleTree {
   constructor(db) {
     this.db = db;
     this.nodes = new Map();
+    this.savedRefs = new Map();
     this.edges = new Map();
     this.incident = new Map();
     this.children = new Map();
@@ -95,8 +96,11 @@ export class VisibleTree {
     const newlyVisible = new Set();
     let briefChanged = false;
     for (const change of changes) {
+      if (change.entity === 'meta' && change.id.startsWith('refs:'))
+        this.savedRefs.delete(change.id.slice(5));
       if (change.entity !== 'nodes') continue;
       const row = { id: change.id, ...JSON.parse(change.after_json) };
+      if (!isVisible(row.data)) this.savedRefs.delete(row.id);
       const wasVisible = this.nodes.has(row.id), visible = isVisible(row.data);
       if (STRUCTURAL.has(row.data?.type) || STRUCTURAL.has(this.nodes.get(row.id)?.data.type)) this.tierCache = null;
       if (wasVisible !== visible || (visible && this.nodes.get(row.id)?.data.parentId !== row.data.parentId))

@@ -50,6 +50,24 @@ test('card states tell a linked step what became of its card', () => {
   store.close();
 });
 
+test('warm tree follows saved references, overrides, deletions and session state', () => {
+  const store = seed();
+  try {
+    const has = id => taskTree(store, 'main').cards.some(card => card.id === id);
+    const write = (expectedVersion, data) => store.apply([{ entity: 'meta', id: 'refs:n1', expectedVersion, data }]);
+    assert.ok(has('n1'));
+    write(0, { refs: [] });
+    assert.ok(!has('n1'));
+    write(1, { refs: ref('web-open').messageRefs });
+    assert.ok(has('n1'));
+    write(2, null);
+    assert.ok(has('n1'));
+    const { version, data } = store.row('sessions', 'web-open');
+    store.apply([{ entity: 'sessions', id: 'web-open', expectedVersion: version, data: { ...data, state: 'closed' } }]);
+    assert.ok(!has('n1'));
+  } finally { store.close(); }
+});
+
 test('the shared priority read follows every new version', () => {
   const store = seed(), put = (value, expectedVersion) => store.apply([{ entity: 'meta', id: 'graph:priority', expectedVersion, data: { value } }]);
   assert.deepEqual(store.priorityValue(), {});

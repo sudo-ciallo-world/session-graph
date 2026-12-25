@@ -9,6 +9,7 @@ import { herdrReader } from '../herdr-feed.mjs';
 import { requestRejections } from '../request-rejections.mjs';
 import { captureHealth, WEB_CAPTURE_KEY } from '../web-capture-health.mjs';
 import { overlayView } from '../step-sync.mjs';
+import { sidebarInfo } from '../sidebar-info.mjs';
 import { makeServer } from '../server.mjs';
 import { once } from 'node:events';
 
@@ -49,6 +50,29 @@ test('unknown harness falls back once per turn, keeps the jump target, and survi
   assert.equal(store.row('rewards', 'award:session:test-unknown').data.entry.tier, 'medium');
   assert.equal(store.row('rewards', 'award:session:test-unknown').version, 1);
   await feed.close();
+});
+
+test('a reply is pending while background work runs, clears once seen, and stays out of 仅供了解', async t => {
+  const store = new Store(':memory:');
+  t.after(() => store.close());
+  const row = { id: 'test-background', agent: 'agy', title: 'TEST ONLY', paneId: 'pane', sessionId: 'native', terminalId: 'term' };
+  const feed = herdrReader({ store, request: async () => { throw new Error('TEST ONLY offline'); } });
+  t.after(() => feed.close());
+  const push = (state, background = false) => feed.inventory({ complete: true, observedAt: store.clock(), sessions: [{ ...row, state, background }] });
+  const saved = () => store.row('sessions', row.id).data;
+  await push('working');
+  await push('done', true);
+  assert.equal(store.panelSidebar().pending.length, 1);
+  assert.equal(saved().background, true);
+  await push('idle', true);
+  assert.equal(store.panelSidebar().pending.length, 0);
+  assert.equal(sidebarInfo(store).length, 0, 'still running, so not an idle agent');
+  await push('idle');
+  assert.equal('background' in saved(), false);
+  assert.equal(store.panelSidebar().pending.length, 0, 'the command ending is not a new reply');
+  assert.equal(sidebarInfo(store).length, 1);
+  await push('working', true);
+  assert.equal('background' in saved(), false);
 });
 
 test('session awards use distinct identities and task completion suppresses later closure', t => {
