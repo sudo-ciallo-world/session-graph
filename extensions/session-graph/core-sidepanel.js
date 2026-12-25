@@ -151,7 +151,9 @@ function outage() {
   retry.hidden = state.online !== false && !state.count;
   retry.textContent = state.count ? `核心服务没连上 · 已暂存 ${state.count} 条，点一下重连` : "核心服务没连上 · 点一下重连";
 }
+let batchStats = false;
 function stats() {
+  if (batchStats) return;
   // Same count as the overlay's 「要我处理 · N（另有 M 条冻结）」: frozen cards are listed last but not counted.
   const frozen = [...state.rows.values()].filter(entry => entry.data.frozen).length;
   for (const [selector, size] of [["#pending-count", state.rows.size - frozen], ["#waiting-list-count", state.waiting.size]]) {
@@ -424,12 +426,12 @@ function node(section, table, id, data) {
   }
   table.set(id, { element: item, data });
   const container = $(`#${section}-list-items`);
-  const after = [...table.entries()].find(([key, entry]) => key !== id &&
+  const after = batchStats ? undefined : [...table.entries()].find(([key, entry]) => key !== id &&
     (Number(!!entry.data.frozen) > Number(!!data.frozen) ||
       (!!entry.data.frozen === !!data.frozen && (entry.data.queueRank ?? -1) > (data.queueRank ?? -1))));
   const before = after?.[1].element ?? null;
   // Moving an element restarts its CSS animation, so only move it when its place really changed.
-  if (item.parentNode !== container || item.nextElementSibling !== before) container.insertBefore(item, before);
+  if (!batchStats && (item.parentNode !== container || item.nextElementSibling !== before)) container.insertBefore(item, before);
   stats();
   if (pending && id === page.id) watchSeen();
   // A card that arrived over the stream has no task priority / source yet → one batched /sidebar read fills it in.
@@ -619,10 +621,29 @@ const stop = subscribeCore({
     showInfo(info);
     void refreshPage();
     const pendingIds = new Set(pending.map(row => row.conversationId)), waitingIds = new Set(waiting.map(row => row.id));
-    for (const id of state.rows.keys()) if (!pendingIds.has(id)) setPending(id, null);
-    for (const id of state.waiting.keys()) if (!waitingIds.has(id)) setWaiting(id, {});
-    for (const row of pending) setPending(row.conversationId, row);
-    for (const row of waiting) setWaiting(row.id, row);
+    batchStats = true;
+    try {
+      for (const id of state.rows.keys()) if (!pendingIds.has(id)) setPending(id, null);
+      for (const id of state.waiting.keys()) if (!waitingIds.has(id)) setWaiting(id, {});
+      for (const row of pending) setPending(row.conversationId, row);
+      for (const row of waiting) setWaiting(row.id, row);
+    } finally {
+      batchStats = false;
+      // Reconcile in one pass so refreshing an unchanged list never moves
+      // every card through the bottom of the scroll container.
+      for (const [section, ids, table] of [["pending", pendingIds, state.rows], ["waiting", waitingIds, state.waiting]]) {
+        const container = $(`#${section}-list-items`);
+        const entries = [...ids].map(id => table.get(id)).filter(Boolean);
+        entries.sort((a, b) => Number(!!a.data.frozen) - Number(!!b.data.frozen) ||
+          (a.data.queueRank ?? -1) - (b.data.queueRank ?? -1));
+        let next = null;
+        for (const { element } of entries.reverse()) {
+          if (element.parentNode !== container || element.nextElementSibling !== next) container.insertBefore(element, next);
+          next = element;
+        }
+      }
+      stats();
+    }
     showRound(round);
     const noticeIds = new Set((notices || []).map(item => item.id));
     for (const id of [...noticeEls.keys()]) if (id !== "round" && !noticeIds.has(id)) putNotice(id, null);
