@@ -53,6 +53,7 @@ function hostOf(url) {
   try { return new URL(url).hostname; } catch { return ''; }
 }
 function isLocal(url) {
+  if (/^http:\/\/(127\.0\.0\.1|localhost):9872\//.test(url || '')) return false; // 9872 是报告正文，按内容分组，不进「本地管理面板」
   if (!url) return false;
   const host = hostOf(url);
   return url.startsWith('chrome-extension://') ? LOCAL_EXTENSIONS.has(host) : LOCAL_HOSTS.has(host);
@@ -1114,3 +1115,6 @@ importScripts('bg-open.js');
 
 // 每天 11:00 打开统一入口的报告页
 importScripts('hub-morning.js');
+
+// 双击打开的报告换到统一入口，填的答案才存得下来
+importScripts('report-open.js');

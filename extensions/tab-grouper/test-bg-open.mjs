@@ -190,6 +190,21 @@ test('manifest grants no broad Bilibili host or scripting capability; top frame 
     ['', '/'].flatMap(s => ['', '?*'].map(q => 'https://' + h + '/list/ml1000003172' + s + q))));
 });
 
+test('player state reply: read-only, tells paused and silent apart, ignores web senders', async () => {
+  const code = readFileSync(new URL('./playlist-control.js', import.meta.url), 'utf8');
+  const video = { paused: false, ended: false, muted: false, volume: 0.2, play() { throw new Error('must not play'); } };
+  let listen;
+  const location = { origin: 'https://www.bilibili.com', pathname: '/list/ml1000003172' };
+  const window = {}; window.top = window;
+  vm.runInNewContext(code, { window, location, document: { querySelector: () => video },
+    chrome: { runtime: { id: 'me', onMessage: { addListener: fn => { listen = fn; } } } } });
+  const ask = (sender = { id: 'me' }) => { let r; listen({ type: 'bgOpen:state' }, sender, v => { r = v && { ...v }; }); return r; };
+  assert.deepEqual(ask(), { playing: true, silent: false });
+  video.volume = 0; assert.deepEqual(ask(), { playing: true, silent: true });
+  video.paused = true; assert.equal(ask().playing, false);
+  assert.equal(ask({ id: 'me', tab: {} }), undefined);
+});
+
 test('auto music: reports real status with its id, then checks once after 5 minutes', async () => {
   for (const [audible, expected] of [[true, 'still-playing'], [false, 'stopped']]) {
     const page = tab(8, playlist);

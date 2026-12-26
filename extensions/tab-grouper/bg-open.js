@@ -66,6 +66,9 @@
     if (!saved) return;
     await chrome.storage.local.remove('bgOpen:musicCheck');
     const tab = await chrome.tabs.get(saved.tab).catch(() => null);
+    // audible 会漏报（12-25 核对切歌记录：3 次报「停了」其实都在放），所以先问播放器自己。
+    const media = tab && await chrome.tabs.sendMessage(tab.id, { type: 'bgOpen:state' }, { frameId: 0 }).catch(() => null);
+    if (media?.playing) return report(saved.id, tab.mutedInfo?.muted || media.silent ? 'silent' : 'still-playing');
     await report(saved.id, tab?.audible && !tab.mutedInfo?.muted ? 'still-playing' : 'stopped');
   }
 

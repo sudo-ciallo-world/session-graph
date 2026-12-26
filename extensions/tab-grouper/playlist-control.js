@@ -30,6 +30,11 @@
 
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (sender.id === chrome.runtime.id && !sender.tab && message?.type === 'bgOpen:ping') { reply(matches() ? 'ready' : 'left-playlist'); return; }
+    if (sender.id === chrome.runtime.id && !sender.tab && message?.type === 'bgOpen:state') {
+      const m = document.querySelector('.bpx-player-video-wrap video') || document.querySelector('video, bwp-video');
+      reply({ playing: matches() && !!m && !m.paused && !m.ended, silent: !!m && (m.muted || m.volume === 0) });
+      return;
+    }
     if (sender.id !== chrome.runtime.id || sender.tab || message?.type !== 'bgOpen:playPlaylist') return;
     resume().then(status => {
       // 旧标签超过 90 分钟后油猴脚本已收工；告诉它这次又开始放了，继续管「放完切下一首」。
