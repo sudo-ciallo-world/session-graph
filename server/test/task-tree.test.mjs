@@ -92,3 +92,15 @@ test('any unfinished task on the main panel can be picked as a prerequisite, wit
   assert.equal(rows.find(row => row.id === 'later').waiting, true);
   store.close();
 });
+
+test('taskTree includes ancestors chain and supports @root top-level view', () => {
+  const store = seed();
+  const subTree = taskTree(store, 'sub');
+  assert.deepEqual(subTree.ancestors.map(a => a.id), ['main']);
+  const rootTree = taskTree(store, '@root');
+  assert.equal(rootTree.taskId, '@root');
+  assert.deepEqual(rootTree.ancestors, []);
+  const mainRoot = rootTree.cards.find(c => c.id === 'main');
+  assert.ok(mainRoot && mainRoot.childCount >= 1);
+  store.close();
+});

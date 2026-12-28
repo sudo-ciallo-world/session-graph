@@ -105,7 +105,51 @@ export function taskChoices(store) {
 
 export function taskTree(store, taskId) {
   store.tree();
-  const { nodes, children } = store.visibleTree, root = nodes.get(taskId);
+  const { nodes, children } = store.visibleTree;
+  const priority = store.priorityValue(), tiers = store.tiers();
+  const rank = new Map((priority.orderedTaskIds ?? []).map((id, index) => [id, index]));
+  const dependencies = dependencyRows(store), first = new Map();
+  for (const row of dependencies) if (row.open) first.set(row.from, [...first.get(row.from) ?? [], row.to]);
+
+  // 2026-12-27: @root returns top-level open Projects/Tasks with open leaf counts (lazy drill-down),
+  // matching the SG main panel's top row without serializing the entire graph at once.
+  if (taskId === '@root') {
+    const top = [...nodes].filter(([, row]) => !nodes.has(row.data.parentId)).map(([id]) => id);
+    const { sessions, scope, kept } = openCards(store, top, null);
+    const roots = top.filter(id => kept.has(id) && isTask(nodes.get(id).data));
+    const titleOf = namesOf(store, roots.map(id => [id, nodes.get(id).data]), sessions);
+    const leafCount = id => {
+      let count = 0;
+      const stack = [...children.get(id) ?? []], seen = new Set([id]);
+      while (stack.length) {
+        const cur = stack.pop();
+        if (seen.has(cur) || !kept.has(cur)) continue;
+        seen.add(cur);
+        const row = nodes.get(cur);
+        if (!row || hidden(row.data) || closed(row.data)) continue;
+        const kids = [...children.get(cur) ?? []].filter(k => kept.has(k));
+        if (!kids.length && !settled(row.data)) count++;
+        else stack.push(...kids);
+      }
+      return count;
+    };
+    const last = id => nodes.get(id).data.status === 'waiting' || nodes.get(id).data.user?.frozen || statusOf(nodes.get(id).data) === 'parked' ? 1 : 0;
+    const weight = id => WEIGHT[tiers.get(id)] ?? 0;
+    const place = id => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
+    roots.sort((a, b) => last(a) - last(b) || weight(b) - weight(a) || place(a) - place(b) ||
+      orderOf(nodes.get(a).data) - orderOf(nodes.get(b).data) || (a < b ? -1 : 1));
+    const cards = roots.map(id => {
+      const data = nodes.get(id).data, childCount = leafCount(id);
+      return { id, type: typeOf(data), title: titleOf(id, data).slice(0, 300), parent: null,
+        tier: tiers.get(id) ?? '',
+        ...(childCount > 0 && { childCount }),
+        ...(data.status === 'waiting' && { waiting: true }),
+        ...((data.user?.frozen || statusOf(data) === 'parked') && { frozen: true }) };
+    });
+    return { taskId: '@root', title: '全部项目', settled: 0, ancestors: [], cards, sources: [], before: [], after: [] };
+  }
+
+  const root = nodes.get(taskId);
   if (!root || !isTask(root.data)) return null;
   const { sessions, scope, kept } = openCards(store, children.get(taskId) ?? [], taskId);
 
@@ -124,16 +168,26 @@ export function taskTree(store, taskId) {
     return parent && parent !== taskId ? parent : null;
   };
 
-  const titleOf = namesOf(store, [...shown], sessions);
+  // Ancestor chain (top-most first) so the overlay can navigate back up to parent Projects/categories.
+  const ancestorRows = [];
+  const seenAnc = new Set([taskId]);
+  for (let at = root.data.parentId; at && !seenAnc.has(at) && ancestorRows.length < 30; ) {
+    seenAnc.add(at);
+    const row = nodes.get(at) ?? store.row('nodes', at);
+    if (!row || hidden(row.data)) break;
+    if (isTask(row.data)) ancestorRows.unshift([at, row.data]);
+    at = row.data.parentId;
+  }
+
+  const titleOf = namesOf(store, [[taskId, root.data], ...ancestorRows, ...shown], sessions);
+  const ancestors = ancestorRows.map(([id, data]) => ({
+    id, type: typeOf(data), title: titleOf(id, data).slice(0, 120),
+    ...(tiers.get(id) && { tier: tiers.get(id) }),
+  }));
 
   // 步骤按来源会话挂到对应任务，会话已经关了也要认得出。
   const bySession = store.db.prepare('SELECT id FROM sessions WHERE node=? AND deleted=0');
   const sourcesOf = id => bySession.all(id).map(row => row.id);
-
-  const priority = store.priorityValue(), tiers = store.tiers();
-  const rank = new Map((priority.orderedTaskIds ?? []).map((id, index) => [id, index]));
-  const dependencies = dependencyRows(store), first = new Map();
-  for (const row of dependencies) if (row.open) first.set(row.from, [...first.get(row.from) ?? [], row.to]);
 
   const groups = new Map();
   for (const id of shown.keys()) {
@@ -168,7 +222,7 @@ export function taskTree(store, taskId) {
     }
   };
   walk(null);
-  return { taskId, title: titleOf(taskId, root.data), settled: settledCount.get(taskId) ?? 0, cards,
+  return { taskId, title: titleOf(taskId, root.data), settled: settledCount.get(taskId) ?? 0, ancestors, cards,
     sources: sourcesOf(taskId),
     before: dependencies.filter(row => row.from === taskId && row.title).map(({ to, title, open, waiting }) => ({ id: to, title, open, waiting })),
     after: dependencies.filter(row => row.to === taskId && row.open).map(({ from }) =>
