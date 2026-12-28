@@ -7,9 +7,15 @@
   const ALARM = 'bg-open-keep';
   const MUSIC_CHECK = 'bg-open-music-check';
   const REPORT = 'http://127.0.0.1:8767/focus-loop/api/auto-music/result';
+  const RELOAD_WAIT_MS = 20_000;
+  const RELOAD_POLL_MS = 500;
+  const RELOAD_COOLDOWN_MS = 5 * 60 * 1000;
+  const RETRY_AFTER_RELOAD = new Set(['listener-unavailable', 'player-unavailable', 'unconfirmed', 'not-playing', 'play-failed']);
+  const wait = ms => typeof setTimeout === 'function' ? new Promise(r => setTimeout(r, ms)) : Promise.resolve();
   let port = null;
   let playedTab = null;
   let playlistInFlight = null;
+  const reloadedAt = new Map();
 
   // 只接受第一招从本机管道送来的专用请求。普通网址（包括手动打开歌单）仍在后台开。
   function isPlaylist(value) {
@@ -26,6 +32,46 @@
       && Number.isInteger(tab.id) && isPlaylist(tab.url);
   }
 
+  function stillPlaylist(tab) {
+    return tab && !tab.incognito && !tab.discarded && !tab.frozen
+      && Number.isInteger(tab.id) && isPlaylist(tab.url)
+      && (!tab.pendingUrl || isPlaylist(tab.pendingUrl));
+  }
+
+  // 扩展重载后旧歌单页会断联；仅在没出声时后台刷新一次（不切标签），等脚本和播放器就绪再起播。
+  async function reloadAndPlay(tabId) {
+    if (typeof chrome.tabs.reload !== 'function') return 'listener-unavailable';
+    const now = Date.now();
+    if (now - (reloadedAt.get(tabId) || 0) < RELOAD_COOLDOWN_MS) return 'listener-unavailable';
+    const fresh = await chrome.tabs.get(tabId).catch(() => null);
+    if (!samePlaylist(fresh)) return 'tab-closed';
+    if (fresh.audible) return 'listener-unavailable';
+    reloadedAt.set(tabId, now);
+    const reloaded = await chrome.tabs.reload(tabId).then(() => true, () => false);
+    if (!reloaded) return 'tab-closed';
+
+    const deadline = Date.now() + RELOAD_WAIT_MS;
+    const maxAttempts = Math.ceil(RELOAD_WAIT_MS / RELOAD_POLL_MS);
+    let lastStatus = 'listener-unavailable';
+    for (let i = 0; i < maxAttempts && Date.now() < deadline; i++) {
+      await wait(RELOAD_POLL_MS);
+      const h = new Date().getHours();
+      if (h >= 2 && h < 10) return 'quiet-hours';
+      const tabs = await chrome.tabs.query({ windowType: 'normal' }).catch(() => null);
+      if (!tabs) return 'query-failed';
+      const tab = tabs.find(t => t.id === tabId);
+      if (!tab) return 'tab-closed';
+      if (!stillPlaylist(tab)) return 'left-playlist';
+      if (tabs.some(t => t.id !== tabId && t.audible && !t.mutedInfo?.muted)) return 'other-audio';
+      const status = await chrome.tabs.sendMessage(tabId, { type: 'bgOpen:playPlaylist' }, { frameId: 0 })
+        .catch(() => 'listener-unavailable');
+      lastStatus = status;
+      if (status === 'already-playing') return 'playing';
+      if (!RETRY_AFTER_RELOAD.has(status)) return status;
+    }
+    return lastStatus;
+  }
+
   async function playPlaylist(probe = false) {
     const h = new Date().getHours();
     if (!probe && h >= 2 && h < 10) return 'quiet-hours';
@@ -33,17 +79,20 @@
       const tabs = await chrome.tabs.query({ windowType: 'normal' });
       const matches = tabs.filter(samePlaylist);
       if (!matches.length) return 'no-playlist';
-      // 不改网址，不刷新，不重置曲目和播放进度；已有多个时先选有声音的，其次最近用的。
+      // 正常情况不改网址、不刷新；已有多个时先选有声音的，其次最近用的。
       matches.sort((a, b) => Number(!!b.audible) - Number(!!a.audible)
         || (b.lastAccessed || 0) - (a.lastAccessed || 0));
       const current = await chrome.tabs.get(matches[0].id).catch(() => null);
       if (!samePlaylist(current)) continue;
       if (tabs.some(t => t.id !== current.id && t.audible && !t.mutedInfo?.muted)) return 'other-audio';
-      // 只给歌单顶层脚本发播放指令；旧页面没脚本、拒绝自动播放等均不激活、刷新或另开。
       if (probe) return chrome.tabs.sendMessage(current.id, { type: 'bgOpen:ping' }, { frameId: 0 }).catch(() => 'listener-unavailable'); // 只验通路，不出声
       playedTab = current.id;
-      return chrome.tabs.sendMessage(current.id, { type: 'bgOpen:playPlaylist' }, { frameId: 0 })
+      const status = await chrome.tabs.sendMessage(current.id, { type: 'bgOpen:playPlaylist' }, { frameId: 0 })
         .catch(() => 'listener-unavailable');
+      if (status === 'listener-unavailable' && !current.audible) {
+        return reloadAndPlay(current.id);
+      }
+      return status;
     }
     return 'tab-closed';
   }

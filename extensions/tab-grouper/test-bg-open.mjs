@@ -9,7 +9,7 @@ const playlist = 'https://www.bilibili.com/list/ml1000003172';
 const command = playlist + '?bvid=BV1mV411X7DZ&autoplay=1&ff_autoplay=1&ff_reuse=1';
 const tab = (id, url, props = {}) => ({ id, windowId: id + 3, url, ...props });
 
-function fixture(tabs, hour = 15) {
+function fixture(tabs, hour = 15, { now = () => Date.now() } = {}) {
   const state = {};
   let receive, sequence = 0;
   const calls = [], replies = [];
@@ -33,6 +33,9 @@ function fixture(tabs, hour = 15) {
         calls.push(['play', id, message.type, opts.frameId]);
         return 'playing';
       },
+      reload: async id => {
+        calls.push(['reload', id]);
+      },
       update: async (id, change) => {
         calls.push(['activate', id, { ...change }]);
         return tabs.find(t => t.id === id);
@@ -45,9 +48,13 @@ function fixture(tabs, hour = 15) {
       }
     }
   };
-  vm.runInNewContext(source, { URL, chrome, Date: class extends Date { getHours() { return hour; } } });
+  const FakeDate = class extends Date {
+    getHours() { return hour; }
+    static now() { return now(); }
+  };
+  vm.runInNewContext(source, { URL, chrome, Date: FakeDate, setTimeout: fn => { fn(); return 0; } });
   const send = async (url = command) => receive({ id: ++sequence, url });
-  return { calls, replies, send, chrome, status: () => state['bgOpen:lastPlaylist']?.status };
+  return { calls, replies, send, chrome, state, status: () => state['bgOpen:lastPlaylist']?.status };
 }
 
 test('different track, trailing slash and other window: one play message, no focus or navigation', async () => {
@@ -85,7 +92,7 @@ test('concurrent requests are coalesced; no playlist means no new tab', async ()
   }
 });
 
-test('recheck on close and fail closed on query error or missing content script', async () => {
+test('recheck on close and fail closed on query error or missing content script when still unavailable after reload', async () => {
   const tabs = [tab(8, playlist, { audible: true }), tab(9, playlist)];
   const x = fixture(tabs);
   x.chrome.tabs.get = async id => { if (id === 8) { tabs.shift(); throw Error('gone'); } return tabs[0]; };
@@ -94,11 +101,88 @@ test('recheck on close and fail closed on query error or missing content script'
   x.chrome.tabs.sendMessage = async () => { throw Error('no listener'); };
   await x.send();
   assert.equal(x.status(), 'listener-unavailable');
+  assert.deepEqual(x.calls, [['play', 9, 'bgOpen:playPlaylist', 0], ['reload', 9]]);
+  // Cooldown prevents reloading again immediately
+  await x.send();
+  assert.equal(x.status(), 'listener-unavailable');
+  assert.deepEqual(x.calls, [['play', 9, 'bgOpen:playPlaylist', 0], ['reload', 9]]);
   x.chrome.tabs.query = async () => { throw Error('temporarily unavailable'); };
   await x.send();
   assert.equal(x.status(), 'query-failed');
-  assert.deepEqual(x.replies.map(r => r.ok), [true, false, false]);
-  assert.equal(x.calls.length, 1);
+  assert.deepEqual(x.replies.map(r => r.ok), [true, false, false, false]);
+});
+
+test('disconnected silent tab reloads once in background and resumes playback without activating', async () => {
+  let clock = 1_000_000;
+  const tabs = [tab(12, playlist + '?bvid=BV1xx', { audible: false })];
+  const x = fixture(tabs, 15, { now: () => clock });
+  const responses = [
+    () => { throw Error('no listener'); }, // initial sendMessage -> triggers reload
+    () => { throw Error('loading'); },     // poll 1: content script not injected yet
+    () => 'player-unavailable',            // poll 2: SPA booting
+    () => 'play-failed',                   // poll 3: MSE attaching
+    () => 'already-playing'                // poll 4: Bilibili autoplayed after reload -> normalized to playing
+  ];
+  let idx = 0;
+  x.chrome.tabs.sendMessage = async (id, msg) => {
+    x.calls.push(['play', id, msg.type]);
+    clock += 500;
+    return responses[idx++]();
+  };
+  await x.send();
+  assert.equal(x.status(), 'playing');
+  assert.equal(x.replies[0].ok, true);
+  assert.deepEqual(x.calls.filter(c => c[0] === 'reload'), [['reload', 12]]);
+  assert.equal(x.calls.filter(c => c[0] === 'activate' || c[0] === 'window' || c[0] === 'create').length, 0);
+});
+
+test('disconnected audible tab and probe never reload', async () => {
+  const tabs = [tab(15, playlist, { audible: true })];
+  const x = fixture(tabs);
+  x.chrome.tabs.sendMessage = async () => { throw Error('no listener'); };
+  await x.send();
+  assert.equal(x.status(), 'listener-unavailable');
+  assert.deepEqual(x.calls, []);
+
+  // Even when silent, probe must never reload
+  tabs[0].audible = false;
+  await x.send(playlist + '?ff_probe=1');
+  assert.equal(x.state['bgOpen:lastProbe']?.status, 'listener-unavailable');
+  assert.deepEqual(x.calls, []);
+});
+
+test('abort reload wait if user navigates away or another tab becomes audible', async () => {
+  const tabs1 = [tab(20, playlist)];
+  const x1 = fixture(tabs1);
+  let step1 = 0;
+  x1.chrome.tabs.sendMessage = async () => {
+    step1++;
+    if (step1 === 1) throw Error('no listener');
+    throw Error('should not play after navigating away');
+  };
+  x1.chrome.tabs.reload = async id => {
+    x1.calls.push(['reload', id]);
+    tabs1[0].url = 'https://www.bilibili.com/video/BV1other';
+  };
+  await x1.send();
+  assert.equal(x1.status(), 'left-playlist');
+  assert.equal(step1, 1);
+
+  const tabs2 = [tab(21, playlist), tab(22, 'https://www.youtube.com/watch?v=1', { audible: false })];
+  const x2 = fixture(tabs2);
+  let step2 = 0;
+  x2.chrome.tabs.sendMessage = async () => {
+    step2++;
+    if (step2 === 1) throw Error('no listener');
+    throw Error('should not play while other audio is playing');
+  };
+  x2.chrome.tabs.reload = async id => {
+    x2.calls.push(['reload', id]);
+    tabs2[1].audible = true;
+  };
+  await x2.send();
+  assert.equal(x2.status(), 'other-audio');
+  assert.equal(step2, 1);
 });
 
 test('other sound, quiet hours, playback refusal: never open, navigate or activate', async () => {
@@ -169,6 +253,7 @@ test('guard the actual page, sender and timing even when the selected tab change
   assert.equal(await page({media,url:playlist + '3'}).send(), 'ignored');
   assert.equal(await page({media:{...media,ended:true}}).send(), 'finished');
   assert.equal(await page().send(), 'player-unavailable');
+  assert.equal(await page({media:{...media,paused:true,readyState:1}}).send(), 'player-unavailable');
   assert.equal(await page({media:{...media,paused:false,readyState:0}}).send(), 'unconfirmed');
   assert.equal(media.plays, 0);
 });

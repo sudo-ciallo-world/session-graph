@@ -15,8 +15,9 @@
       || document.querySelector('video, bwp-video');
     if (!media || typeof media.play !== 'function') return 'player-unavailable';
     if (media.ended) return 'finished'; // 切下一首由原来的歌单脚本负责。
-    // 一个从未显示过的冷标签可能已收到 play()，但浏览器仍压着加载，不能谎报已播放。
+    // 一个从未显示过的冷标签或刚刷新还没缓冲出数据的播放器，不能过早 play() 或谎报已播放。
     if (!media.paused) return media.readyState >= 2 ? 'already-playing' : 'unconfirmed';
+    if (media.readyState < 2) return 'player-unavailable';
     let timer;
     try {
       return await Promise.race([
