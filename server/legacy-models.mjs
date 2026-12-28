@@ -212,7 +212,7 @@ export async function legacyModels(directory, settingsRead, store, { vertexToken
   // 2026-12-10: quick/priority may run on backup through the same direct Responses path as gateway.
   const quickBackup = option => option?.route === BACKUP.route;
   const viaBackup = (settings, option, key) => ({ ...settings, reorganization: { ...settings.reorganization, provider: 'api',
-    api: { ...settings.reorganization?.api, baseUrl: backup?.baseUrl ?? 'https://backup-provider.example/v1', protocol: 'responses',
+    api: { ...settings.reorganization?.api, baseUrl: backup?.baseUrl ?? 'http://127.0.0.1:8082/v1', protocol: 'responses',
       apiKey: undefined, apiKeys: [key], model: option.model, reasoningMode: option.effort, fast: false,
       // 2026-12-10: the backup provider quick runs took 100-190 s and then hit 240 s; use the adapter's 300 s cap.
       requestTimeoutMs: 300000 } } });
