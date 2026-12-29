@@ -710,7 +710,7 @@ async function handleNew(tab) {
   base.title = (waited.title || base.title).slice(0, 80);
   base.host = hostOf(waited.url || '') || base.host;
   const ctx = await windowContext(waited.windowId, tab.id);
-  const r = await askArrange({ mode: 'one', target: tab.id, ...ctx, instructions: { standing: await standingRules() } }, 30000);
+  const r = await askArrange({ mode: 'one', target: tab.id, ...ctx, instructions: { standing: await standingRules() } }, 60000);
   const a = (r.assignments || [])[0];
   if (!r.ok) return addLog({ ...base, action: 'left', via: 'error', reason: r.reason });
   // AI 思考期间用户又把它拖走/关掉了 → 不动
@@ -1045,6 +1045,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     tabGroupCache.set(tabId, { groupId: newGroupId, title: newTitle });
 
     const isSelf = Date.now() < (selfTabMovingUntil.get(tabId) || 0) ||
+      Date.now() < (selfMovingUntil.get(tab.windowId) || 0) || // 扩展自己给组排队时，旁边的散标签可能被浏览器带进组，不是用户拖的
       Date.now() - (tabCreatedAt.get(tabId) || 0) < NEW_TAB_AUTO_GROUP_MS;
     if (!isSelf && prevGroupId !== newGroupId) {
       // 用户手动挪过：从 leftLoose 和 waitingAuthRedirect 移除，保证以后不再自动挪它
