@@ -17,6 +17,14 @@ export function listSnapshots(directory) {
   } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
 }
 
+// Every copy already carries 30 days of change history, so full copies are only for
+// corruption: keep the newest three plus the oldest one from the past week.
+export function expiredSnapshots(list) {
+  const days = list.filter(s => s.kind === 'day'), older = days.slice(3);
+  const anchor = older.findLast(s => s.at >= days[0].at - 7 * 86_400_000);
+  return older.filter(s => s !== anchor);
+}
+
 export async function takeSnapshot(source, directory, { timeout = 15 * 60_000 } = {}) {
   mkdirSync(directory, { recursive: true });
   const tmp = join(directory, randomUUID() + '.tmp');
@@ -38,7 +46,7 @@ export async function takeSnapshot(source, directory, { timeout = 15 * 60_000 } 
     const suffix = `${String(stamp.at).padStart(13, '0')}-${stamp.seq}.sqlite3`;
     const path = join(directory, 'day-' + suffix);
     renameSync(tmp, path);
-    for (const item of listSnapshots(directory).filter(s => s.kind === 'day').slice(14)) unlinkSync(item.path);
+    for (const item of expiredSnapshots(listSnapshots(directory))) unlinkSync(item.path);
     return { ...stamp, path, cpuSeconds };
   } finally {
     for (const path of [tmp, tmp + '-wal', tmp + '-shm', tmp + '-journal']) {

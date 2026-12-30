@@ -1,33 +1,36 @@
-import { constants, copyFileSync, createReadStream, mkdirSync } from 'node:fs';
+import { constants, copyFileSync, createReadStream, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { Store } from './store.mjs';
-import { journalName, Journal } from './journal.mjs';
+import { journalName, isJournal } from './journal.mjs';
 import { listSnapshots } from './snapshots.mjs';
 
-export async function restore({ directory, journalDirectory, target, at }) {
+export async function restore({ directory, journalDirectory, target, at, allowEmpty = false }) {
   if (!Number.isSafeInteger(at) || at < 0) throw new Error('An explicit valid target time is required');
   const snapshot = listSnapshots(directory).find(item => item.at <= at);
+  const files = readdirSync(journalDirectory).filter(isJournal).sort();
+  if (!snapshot && !files.length && allowEmpty !== true) throw new Error('No recovery source');
   mkdirSync(dirname(target), { recursive: true });
   if (snapshot) copyFileSync(snapshot.path, target, constants.COPYFILE_EXCL);
   else {
     const { closeSync, openSync } = await import('node:fs');
     closeSync(openSync(target, 'wx'));
   }
-  const store = new Store(target);
-  let transaction = [], current = store.now(), seq = current.seq;
-  const start = current.at;
+  let store, complete = false;
   try {
+    store = new Store(target);
+    let transaction = [], current = store.now(), seq = current.seq;
+    const start = current.at;
     const firstSeq = snapshot?.seq ?? 0;
     if (seq !== firstSeq || start !== (snapshot?.at ?? 0)) throw new Error('Snapshot filename does not match its contents');
-    const journal = new Journal(journalDirectory);
-    replay: for (const name of journal.files().filter(name => name >= journalName(start) && name <= journalName(at))) {
+    replay: for (const name of files.filter(name => name >= journalName(start) && name <= journalName(at))) {
       const input = createReadStream(join(journalDirectory, name));
       try {
         for await (const line of createInterface({ input, crlfDelay: Infinity })) {
           let row;
           try { row = JSON.parse(line); } catch { throw new Error('Incomplete journal; restore output must not be used'); }
+          if (row.seq === firstSeq) store.verifyJournalRow(row);
           if (row.seq <= firstSeq) continue;
           if (row.at > at) break replay;
           if (row.seq !== ++seq || journalName(row.at) !== name || row.at <= current.at ||
@@ -43,13 +46,18 @@ export async function restore({ directory, journalDirectory, target, at }) {
       } finally { input.destroy(); }
     }
     if (transaction.length) throw new Error('Journal ends inside a transaction; restore output must not be used');
+    if (!current.seq && allowEmpty !== true) throw new Error('Empty restore requires explicit allowEmpty');
     if (store.db.prepare('PRAGMA quick_check').get().quick_check !== 'ok') throw new Error('SQLite integrity check failed');
+    complete = true;
     return { seq: current.seq, at: current.at, snapshot: firstSeq };
-  } finally { store.close(); }
+  } finally {
+    store?.close();
+    if (!complete) unlinkSync(target);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [directory, journalDirectory, target, timestamp] = process.argv.slice(2);
-  if (!directory || !journalDirectory || !target || !timestamp) throw new Error('Usage: node restore.mjs SNAPSHOTS JOURNAL NEW_DB TIME_WITH_OFFSET');
-  console.log(JSON.stringify(await restore({ directory, journalDirectory, target, at: Date.parse(timestamp) })));
+  const [directory, journalDirectory, target, timestamp, flag] = process.argv.slice(2);
+  if (!directory || !journalDirectory || !target || !timestamp || (flag && flag !== '--allow-empty')) throw new Error('Usage: node restore.mjs SNAPSHOTS JOURNAL NEW_DB TIME_WITH_OFFSET [--allow-empty]');
+  console.log(JSON.stringify(await restore({ directory, journalDirectory, target, at: Date.parse(timestamp), allowEmpty: flag === '--allow-empty' })));
 }

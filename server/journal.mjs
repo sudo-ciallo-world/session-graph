@@ -43,9 +43,10 @@ function tail(path, sync) {
 }
 
 function sequence(pieces) {
-  const { seq } = JSON.parse(Buffer.concat(pieces).toString('utf8'));
+  const row = JSON.parse(Buffer.concat(pieces).toString('utf8'));
+  const { seq } = row;
   if (!Number.isSafeInteger(seq) || seq < 1) throw new Error('Invalid journal tail');
-  return seq;
+  return row;
 }
 
 export class Journal {
@@ -56,10 +57,13 @@ export class Journal {
     mkdirSync(dir, { recursive: true });
   }
   files() { return readdirSync(this.dir).filter(isJournal).sort(); }
-  lastSeq({ sync = false } = {}) {
+  lastSeq({ sync = false, verify } = {}) {
     for (const name of this.files().reverse()) {
-      const seq = tail(join(this.dir, name), sync);
-      if (seq) return seq;
+      const row = tail(join(this.dir, name), sync);
+      if (row) {
+        verify?.(row);
+        return row.seq;
+      }
     }
     return 0;
   }

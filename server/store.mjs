@@ -149,15 +149,37 @@ export class Store extends EventEmitter {
     this.getReceipt = db.prepare('SELECT hash,result,seq FROM receipts WHERE id=?');
     this.putReceipt = db.prepare('INSERT INTO receipts VALUES (?,?,?,?,?)');
     this.acceptance = new AcceptanceWrites(this);
-    this.exported = journal?.lastSeq({ sync: true }) ?? this.now().seq;
-    if (this.exported > this.now().seq) this.recoverAhead();
-    if (journal) this.flush();
+    try {
+      this.exported = journal?.lastSeq({ sync: true, verify: row => this.verifyJournalRow(row) }) ?? this.now().seq;
+      if (this.exported > this.now().seq) this.recoverAhead();
+      if (journal) this.flush();
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+  }
+  verifyJournalRow(row) {
+    const { seq, floor } = this.now();
+    if (row.seq > seq || row.seq <= floor) return;
+    const local = this.db.prepare('SELECT * FROM changes WHERE seq=?').get(row.seq);
+    const commit = this.db.prepare('SELECT data FROM commits WHERE seq=?').get(row.seq);
+    if (!local || Object.keys(local).some(key => local[key] !== row[key]) ||
+        commit?.data !== JSON.stringify(row.commit)) {
+      throw new Error(`Journal does not match SQLite at sequence ${row.seq}`);
+    }
   }
   recoverAhead() {
     const from = this.now();
     let seq = from.seq, group = [], currentAt = from.at;
-    for (const part of this.journal.ahead(from.at, seq)) {
+    let linked = seq === 0;
+    for (const part of this.journal.ahead(from.at, seq - 1)) {
       const row = part.row;
+      if (!linked && row.seq === seq) {
+        this.verifyJournalRow(row);
+        linked = true;
+        continue;
+      }
+      if (!linked) throw new Error('Journal missing common transaction');
       if (row.seq !== seq + 1 || row.at <= currentAt ||
           (group.length && (row.tx !== group[0].row.tx || row.at !== group[0].row.at))) throw new Error('Unexpected journal sequence after power loss');
       seq++;
@@ -379,7 +401,7 @@ export class Store extends EventEmitter {
     const { floor, seq } = this.now();
     const was = this.exported;
     if (this.journalUncertain) {
-      this.exported = this.journal.lastSeq({ sync: true });
+      this.exported = this.journal.lastSeq({ sync: true, verify: row => this.verifyJournalRow(row) });
       this.journalUncertain = false;
     }
     if (this.exported < floor || this.exported > seq) throw new Error('Journal does not match SQLite history');
@@ -477,6 +499,11 @@ export class Store extends EventEmitter {
       if (!importId) this.syncDesktopTaskReplies(rows, write);
       const reminderNow = this.clock();
       const reminders = this.waitingReminders?.derive(rows, write, reminderNow);
+      // Even rejected and unchanged operations need a durable commit boundary.
+      // A single internal meta row keeps old readers and journals compatible.
+      if (receipt && seq === current.seq) {
+        write({ entity: 'meta', id: 'internal:receipt-clock', data: { tx } }, false);
+      }
       const result = { seq, results, ...receipt?.response };
       if (seq !== current.seq) this.clockUpdate.run(seq, at);
       if (receipt) this.putReceipt.run(receipt.id, receipt.hash, JSON.stringify(result), at, seq);
@@ -510,11 +537,13 @@ export class Store extends EventEmitter {
       throw error;
     }
   }
-  undoGroup(groupId, { maxAge = DAY } = {}) {
+  undoGroup(groupId, { maxAge = groupId.startsWith('tidy:') ? 7 * DAY : DAY } = {}) {
     const isRound = groupId.startsWith('round:');
     const changes = this.db.prepare('SELECT * FROM changes WHERE group_id=? ORDER BY seq').all(groupId)
       .filter(row => !isRound || row.entity !== 'meta' || row.id !== 'round:last');
     if (!changes.length || changes.at(-1).at < this.clock() - maxAge) return null;
+    // 整理动了几百张卡：之后他又改过的那几张保持现状，其余照原样退回，也不再触发连带验收。
+    if (groupId.startsWith('tidy:')) return this.undoChanges(changes, 'undo:' + groupId, false, false);
     return this.undoChanges(changes, 'undo:' + groupId, /^(?:fu4|fu5d|round):/.test(groupId));
   }
   undoCard(id, at) {
@@ -529,7 +558,7 @@ export class Store extends EventEmitter {
     const changes = this.db.prepare('SELECT * FROM changes WHERE at>? ORDER BY at,seq').all(at);
     return changes.length ? this.undoChanges(changes, 'undo-since:' + randomUUID()) : null;
   }
-  undoChanges(changes, groupId, atomic = false) {
+  undoChanges(changes, groupId, atomic = false, deriveAcceptance = !atomic) {
     const byEntity = new Map();
     for (const ch of changes) {
       if (isReminderChange(ch)) continue; // a delivery cursor, rebuilt from the node
@@ -538,7 +567,7 @@ export class Store extends EventEmitter {
       byEntity.set(key, { entity: ch.entity, id: ch.id, data: last ? last.data : JSON.parse(ch.before_json)?.data ?? null,
         expectedVersion: JSON.parse(ch.after_json).version });
     }
-    return this.apply([...byEntity.values()], { groupId, atomic, deriveAcceptance: !atomic });
+    return this.apply([...byEntity.values()], { groupId, atomic, deriveAcceptance });
   }
   trim(max = 2000) {
     this.flush();
