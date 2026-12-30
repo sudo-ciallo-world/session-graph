@@ -1,0 +1,38 @@
+/* Only what the demo adds. The cards, lines, buttons and drag preview come from the extension. */
+#daily-goals-button, .canvas-actions, #review-toggle, .semantic-status, .canvas-hint, .selection-actions, #sync-status { display: none !important; }
+.brand > div { display: block !important; }
+.brand h1 { font-size: 15px !important; white-space: nowrap; }
+.demo-clip #status-filter, .demo-clip .graph-legend, .demo-clip #toast { display: none !important; }
+#empty-state { display: none !important; }
+html:lang(en) .mind-node[data-rel="parent"]:not(.drop-after)::after { content: "↑ Parent"; }
+html:lang(en) .mind-node[data-rel="child"]:not(.drop-after)::after { content: "↓ Child"; }
+html:lang(en) .mind-node[data-rel="before"]:not(.drop-after)::after { content: "① First"; }
+html:lang(en) .mind-node[data-rel="after"]:not(.drop-after)::after { content: "② Then"; }
+
+.demo-chats { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.demo-chat { position: absolute; left: 0; top: 0; width: 224px; box-sizing: border-box; padding: 9px 12px 11px; border-radius: 12px; background: #fff; border: 1px solid #dfe5e0; color: #1b2621;
+  box-shadow: 0 1px 2px rgb(23 38 30 / .08), 0 10px 26px rgb(23 38 30 / .13); font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei", sans-serif; will-change: transform, opacity; opacity: 0; }
+.demo-chat header { display: flex; align-items: center; gap: 6px; color: var(--brand); font-size: 11.5px; font-weight: 650; }
+.demo-chat header svg { width: 14px; height: 14px; }
+.demo-chat header i { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: #2f8f6b; }
+.demo-chat b { display: block; margin-top: 4px; font-size: 14px; font-weight: 680; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.demo-chat p { margin: 5px 0 0; padding: 5px 8px; border-radius: 8px; background: #f1f4f1; color: #46554d; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.demo-line { position: fixed; left: 50%; bottom: 26px; z-index: 80; transform: translateX(-50%); padding: 11px 24px 12px; border-radius: 14px; background: #17352a; color: #fff; white-space: nowrap;
+  font: 700 25px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, "Microsoft YaHei", sans-serif; letter-spacing: -.01em; box-shadow: 0 10px 30px rgb(23 53 42 / .28); pointer-events: none; opacity: 0; }
+.demo-line em { font-style: normal; color: #8fe3bd; }
+.demo-cursor { position: fixed; left: 0; top: 0; z-index: 90; width: 30px; height: 30px; pointer-events: none; opacity: 0; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .3)); }
+.demo-ripple { position: fixed; z-index: 85; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid #1f8a63; pointer-events: none; }
+.demo-model { position: fixed; left: 0; top: 0; z-index: 75; display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border-radius: 12px; background: #fff; border: 1.5px solid #7a6bd1; color: #2c2a45; pointer-events: none; opacity: 0;
+  font: 600 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei", sans-serif; box-shadow: 0 10px 26px rgb(60 50 120 / .18); white-space: nowrap; }
+.demo-model strong { color: #5a49bd; font-size: 12px; }
+.demo-model span[data-kept]::after { content: attr(data-kept); margin-left: 9px; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+.demo-model span.yes::after { background: #dff3e9; color: #17694a; }
+.demo-model span.no[data-kept] { text-decoration: line-through; text-decoration-color: #b4483a; color: #7b7484; }
+.demo-model span.no::after { display: inline-block; background: #fbe5e1; color: #a03527; }
+
+.demo-help { position: fixed; left: 50%; bottom: 22px; z-index: 70; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 9px 10px 9px 18px; border-radius: 99px; background: #17352a; color: #fff; font: 600 14px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei", sans-serif; box-shadow: 0 10px 30px rgb(23 53 42 / .28); }
+.demo-help button { border: 0; border-radius: 99px; padding: 7px 14px; background: #8fe3bd; color: #10291f; font: inherit; font-weight: 700; cursor: pointer; }
+.demo-help button:hover { background: #b2efd3; }
+.demo-help button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-width: 680px) { .demo-line { font-size: 18px; } .demo-help { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; border-radius: 18px; } }
