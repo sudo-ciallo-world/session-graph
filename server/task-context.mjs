@@ -25,6 +25,8 @@ export function taskContext(store, id, afterBySource = {}, maxNodes = 160, maxMe
   const byTarget = store.db.prepare('SELECT id,version,data FROM edges WHERE deleted=0 AND target=?');
   const outOfScope = store.db.prepare('SELECT COUNT(*) AS n FROM nodes WHERE deleted=0 AND parent=?');
   for (const node of nodes) {
+    // 快速整理只读这张卡和它下面的会话；挂在上级的会话由上级自己读，不会归错地方。
+    if (quick && node.contextOnly) continue;
     for (const { id, version } of byNode.all(node.id)) {
       sources.add(id); bindings[id] = { taskId: node.id }; sessionVersions[id] = version;
     }

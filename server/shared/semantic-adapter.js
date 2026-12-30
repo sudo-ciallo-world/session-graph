@@ -293,6 +293,13 @@ Rules:
 8. Decide whether each Question is unresolved or resolved from the new
    evidence. Mark it resolved only when the conversation actually answers it.
    A resolved Question and established Conclusion use status "resolved".
+   The same holds for every open NextAction already in local_graph: compare it
+   with the new messages, and as soon as they show the action was carried out,
+   answered, or made moot by a newer fact (the application was submitted, the
+   mail was sent, the file was delivered, the option was dropped), update that
+   node to status "resolved". Judge by meaning, not by wording, and check all
+   open NextActions of the Task, not only the latest one. A plan, a promise or
+   "ready to send" is not done.
 9. When new evidence changes an earlier AUTO classification, update that AUTO
    node, including parent_id when needed, instead of duplicating it. Never
    update a node whose local_graph entry has user_locked=true.
@@ -340,6 +347,10 @@ Rules:
     time limits and completion criteria. Do not compress a whole numbered plan
     into one vague NextAction. Do not invent actions from descriptive lists,
     alternatives or examples. Reuse matching nodes and cite the source message.
+    Only actions the USER still has to take become NextActions: work the
+    assistant or a program already did, or will do itself, is not one. Before
+    adding one, look for an open NextAction with the same goal anywhere in the
+    Task and update that one instead of adding a rephrased copy.
 
 22. An Inbox entry may carry "priority" as low, medium or high. That is the
     user's own instruction, not a suggestion. When the entry creates or updates
