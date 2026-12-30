@@ -7,6 +7,7 @@ import { replyDetails } from './sidebar-info.mjs';
 import { feedbackOperations } from './priority-feedback.mjs';
 import { EXTREME, canEditExtreme, desktopPriority, isExtreme, priorityError } from './desktop-priority.mjs';
 import { completeCard, hiddenCard, protectedFromAutoAcceptance, reopenCard } from './acceptance.mjs';
+import { laneOf } from './task-tree.mjs';
 import { childParent } from './herdr-child.mjs';
 import { webCloseProof } from './web-close-proof.mjs';
 import { nextReminderAt, reminderTime, repeatDaysOf, repeatMonthsOf, repeatAnchorDayOf, leadMinutesOf } from './waiting-reminders.mjs';
@@ -14,9 +15,10 @@ import { nextReminderAt, reminderTime, repeatDaysOf, repeatMonthsOf, repeatAncho
 const problem = (status, code) => Object.assign(new Error(code), { status });
 const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const operation = (entity, id, row, data) => ({ entity, id, expectedVersion: row?.version ?? 0, data });
+const LANES = ['push', 'daily', 'optional'];
 const userFields = new Set(['title','summary','status','type','waiting','priority','estimateMinutes','complexity','keep',
   'waitingReason','waitingReminder','waitingReminderLeadMinutes','waitingReminderRepeatDays','waitingReminderRepeatMonths','waitingReminderRepeatAnchorDay','frozen','size','position','color','collapsed','blockedReason','executionRoute',
-  'goalChannel','estimatedMinutesP50','estimatedMinutesP80','locked']);
+  'goalChannel','estimatedMinutesP50','estimatedMinutesP80','locked','lane']);
 const put = (store, ops, entity, id, data) => {
   const row = store.row(entity, id);
   ops.push(operation(entity, id, row, data));
@@ -93,10 +95,15 @@ function drop(store, ops, card, id, payload) {
   const position = where < 0 ? Math.min(siblings.length, Math.max(0, payload.index ?? siblings.length)) :
     where + Number(payload.position === 'after');
   siblings.splice(position, 0, { id, ...card });
+  // 2026-12-29: orderAt＝他动手排过；大类整理的先后只管到这之前。拖到另一类旁边，就换成那一类。
+  const lane = target && payload.position !== 'inside' ? laneOf(target) : '', at = store.clock();
   for (const [displayOrder, sibling] of siblings.entries()) {
-    if (sibling.id !== id && sibling.data.user?.order === displayOrder) continue;
-    const user = { ...sibling.data.user, order: displayOrder, lockedFields: { ...sibling.data.user?.lockedFields, order: true } };
-    if (sibling.id === id) { user.parentId = parentId; user.lockedFields.parentId = true; }
+    if (sibling.id !== id && sibling.data.user?.order === displayOrder && sibling.data.user.orderAt) continue;
+    const user = { ...sibling.data.user, order: displayOrder, orderAt: at, lockedFields: { ...sibling.data.user?.lockedFields, order: true } };
+    if (sibling.id === id) {
+      user.parentId = parentId; user.lockedFields.parentId = true;
+      if (LANES.includes(lane) && laneOf(sibling.data) !== lane) user.lane = lane;
+    }
     ops.push(operation('nodes', sibling.id, sibling, { ...sibling.data,
       parentId: sibling.id === id ? parentId : sibling.data.parentId, displayOrder, user }));
   }
@@ -620,6 +627,12 @@ export function applyInteraction(store, input, { coldDirectory, extractSourceSte
           if (value === null || value === '' || value === undefined) { delete user[key]; delete user.lockedFields[key]; continue; }
           if (leadMinutesOf(value) === null) throw problem(422, 'invalid_reminder_lead');
           user[key] = value; user.lockedFields[key] = true;
+          continue;
+        }
+        // 直接推进 / 日常做 / 可选：大类整理给的分类，他手动改过的以他为准。
+        if (key === 'lane') {
+          if (value && !LANES.includes(value)) throw problem(422, 'invalid_lane');
+          if (value) user.lane = value; else delete user.lane;
           continue;
         }
         if (key === 'waitingReminder' && value && reminderTime(value) === null) throw problem(422, 'invalid_reminder_time');

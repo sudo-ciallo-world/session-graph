@@ -16,7 +16,8 @@ import { scheduleWatchdog } from './watchdog.mjs';
 import { makeIdleReader } from './desktop-idle.mjs';
 import { applyInteraction, applySource, consoleReply, findCards, selectSourceSteps } from './interaction.mjs';
 import { agentUi, graphUi, nativeAcceptance } from './ui-reads.mjs';
-import { cardStates, taskChoices, taskTree } from './task-tree.mjs';
+import { cardStates, mergedInto, taskChoices, taskTree } from './task-tree.mjs';
+import { makeTidyJobs } from './tidy-jobs.mjs';
 import { taskContext } from './task-context.mjs';
 import { migrateQuickCursors, readQuickBaseline } from './quick-context.mjs';
 import { makeAIJobs, recordUsage, usageRows } from './ai-jobs.mjs';
@@ -67,7 +68,7 @@ async function payload(req, max) {
   try { return JSON.parse(body); } catch { throw problem(400, 'invalid_json'); }
 }
 
-export function makeServer({ store, token, verifyPair, migrationDirectory, legacy, allowedOrigin, migrationWorker = false, jobs, coldDirectory,
+export function makeServer({ store, token, verifyPair, migrationDirectory, legacy, allowedOrigin, migrationWorker = false, jobs, tidy, coldDirectory,
   closeHerdr, extractSourceSteps, consoleOutbox, rewardReceipt, beforeMeasuredOperation, measureOperation, models, onEvent = () => {}, onError = () => {} }) {
   if (typeof token !== 'string' || token.length < 20) throw new Error('Local pairing token not configured');
   store.reconcileDesktopTaskReplies();
@@ -360,6 +361,18 @@ export function makeServer({ store, token, verifyPair, migrationDirectory, legac
         if (!value) throw problem(404, 'task_not_found');
         return json(res, 200, value);
       }
+      // 2026-12-29: 大类整理（求职、毕设…）：看上次结果、跑一次、撤销。
+      if (path === '/tidy' && (req.method === 'GET' || req.method === 'POST')) {
+        if (!tidy) throw problem(503, 'tidy_not_configured');
+        const root = req.method === 'GET' ? url.searchParams.get('root') : (await payload(req, 4096)).root;
+        if (typeof root !== 'string' || store.row('nodes', root)?.data?.type !== 'Project') throw problem(404, 'project_not_found');
+        if (req.method === 'POST') tidy.start(root);
+        return json(res, req.method === 'POST' ? 202 : 200, tidy.status(root));
+      }
+      if (path === '/tidy/undo' && req.method === 'POST') {
+        const { root } = await payload(req, 4096), result = tidy && typeof root === 'string' && tidy.undo(root);
+        return json(res, result ? 200 : 404, result ? { ok: true, kept: result.results.filter(row => !row.ok).length } : { error: 'nothing_to_undo' });
+      }
       if (path === '/task-choices' && req.method === 'GET') return json(res, 200, { choices: taskChoices(store) });
       if (path === '/conversation-task' && req.method === 'GET') {
         const id = url.searchParams.get('conversationId');
@@ -503,7 +516,7 @@ export function makeServer({ store, token, verifyPair, migrationDirectory, legac
       if (path === '/card-states' && req.method === 'POST') {
         const { ids } = await payload(req, 256 * 1024);
         if (!Array.isArray(ids) || ids.length > 200 || !ids.every(id => typeof id === 'string' && id)) throw problem(422, 'invalid_card_ids');
-        return json(res, 200, { states: cardStates(store, ids) });
+        return json(res, 200, { states: cardStates(store, ids), into: mergedInto(store, ids) });
       }
       if (path === '/desktop-focus' && req.method === 'POST') {
         const { nodeId } = await payload(req, 4096);
@@ -719,7 +732,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (config.modelConfigPath || config.models) {
     const settingsRead = () => config.models ?? JSON.parse(readFileSync(config.modelConfigPath, 'utf8'));
     const backup = config.backup === true ? backupEndpoint() : undefined;
-    models = modelRoles({ store, settingsRead, focusflow: ff, backup: !!backup });
+    models = modelRoles({ store, settingsRead, focusflow: ff, backup: !!backup, enableQuick121: !!backup });
     const provider = await legacyModels(config.legacyDirectory, settingsRead, store,
       { vertexTokenRead: () => config.focusflow?.token, origin: config.focusflow?.origin, modelRoles: models, backup });
     jobs = makeAIJobs({ store, provider, idleMs, onError: report, inboxMs: config.inboxMs, quickBaseline,
@@ -747,6 +760,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       return taskquay('/herdr/close', data);
     };
   }
+  const tidy = jobs && makeTidyJobs({ store, ledger: 'X:/projects/结论成果_存档/进度/项目进度.jsonl', onError: report,
+    onEvent: data => console.log(JSON.stringify({ ...data, at: new Date().toISOString() })) });
   const server = makeServer({ store, token: config.token, legacy: config.legacyDirectory,
     allowedOrigin: config.allowedOrigins, migrationDirectory: config.migrationDirectory, migrationWorker: true,
     verifyPair(candidate, origin) {
@@ -754,10 +769,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       return !origin && typeof local === 'string' && Buffer.byteLength(candidate) === Buffer.byteLength(local) &&
         timingSafeEqual(Buffer.from(candidate), Buffer.from(local));
     },
-    jobs, models, coldDirectory, closeHerdr, onError: report, consoleOutbox: ff?.consoleOutbox, rewardReceipt: ff?.rewardReceipt,
+    jobs, models, tidy, coldDirectory, closeHerdr, onError: report, consoleOutbox: ff?.consoleOutbox, rewardReceipt: ff?.rewardReceipt,
     onEvent: data => console.log(JSON.stringify({ ...data, at: new Date().toISOString() })),
     extractSourceSteps: config.legacyDirectory &&
       (await import(pathToFileURL(join(config.legacyDirectory, 'source-steps.js')).href)).extractSourceSteps });
+  tidy?.listen();
   const imported = () => !!store.db.prepare('SELECT 1 FROM imports LIMIT 1').get() && !server.importRunning();
   const minimalist = minimalistSync(store, config.minimalistSync, { onError: report,
     onEvent: data => console.log(JSON.stringify({ ...data, at: new Date().toISOString() })) });
@@ -820,7 +836,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   async function close() {
     clearInterval(timer); stopSnapshots(); stopWatchdog(); store.off('commit', activate);
     store.off('migration-ready', activate);
-    await Promise.allSettled([herdr?.close(), jobs?.close(), minimalist?.close()]);
+    await Promise.allSettled([herdr?.close(), jobs?.close(), tidy?.close(), minimalist?.close()]);
     const servers = [server, mobile].filter(Boolean);
     await Promise.all(servers.map(instance => new Promise(resolve => {
       instance.close(resolve);

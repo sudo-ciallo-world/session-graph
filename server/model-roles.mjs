@@ -30,7 +30,7 @@ export function modelFailure(status, code) {
   return '请求或结果解析失败';
 }
 
-export function modelRoles({ store, settingsRead, focusflow, backup = false }) {
+export function modelRoles({ store, settingsRead, focusflow, backup = false, enableQuick121 = false }) {
   const problem = (status, message) => Object.assign(Error(message), { status });
   const solOptions = settings => {
     const api = settings?.reorganization?.api;
@@ -41,7 +41,7 @@ export function modelRoles({ store, settingsRead, focusflow, backup = false }) {
   function local(role, settings = settingsRead()) {
     const sols = solOptions(settings);
     const options = [...(role === 'quick' && focusflow ? [vertex] : []), ...(role === 'quick' && sols.length ? [terra] : []), ...sols];
-    if (role === 'quick' && backup) options.push(quickBackup);
+    if (role === 'quick' && backup && enableQuick121) options.push(quickBackup);
     if (role === 'reorganization' && backup) options.push(BACKUP);
     const configured = choose(options, store.row('meta', selectionId(role))?.data) ?? options[0];
     const failover = role === 'reorganization' && backup && store.row('meta', failoverId)?.data;

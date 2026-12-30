@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'; import test from 'node:test';
-import { Store } from '../store.mjs'; import { cardStates, taskChoices, taskTree } from '../task-tree.mjs'; import { graphUi } from '../ui-reads.mjs'; import { applyInteraction as interact } from '../interaction.mjs';
+import { Store } from '../store.mjs'; import { cardStates, mergedInto, taskChoices, taskTree } from '../task-tree.mjs'; import { graphUi } from '../ui-reads.mjs'; import { applyInteraction as interact } from '../interaction.mjs';
 
 const ref = conversationId => ({ messageRefs: [{ conversationId, messageId: 'm' }] });
 function seed() {
@@ -22,6 +22,8 @@ test('the tree keeps open work only, lifts cards out of settled ones, and puts w
   assert.deepEqual(tree.cards.map(c => [c.id, c.parent]), [['sub', null], ['mine', 'sub'], ['n1', null], ['later', null]]);
   assert.equal(tree.settled, 1);                       // q 已解决：只计数，它下面的 n1 接到主任务上
   assert.deepEqual(tree.cards[0].sources.sort(), ['agent-gone', 'web-old', 'web-open']);
+  // 来源标签只认还开着的会话：关掉的 Agent 和没打开的网页都不算。
+  assert.deepEqual(tree.cards.map(c => c.from), [['gpt_web'], undefined, undefined, undefined]);
   assert.equal(taskTree(store, 'n1'), null);
   assert.equal(taskTree(store, 'nope'), null);
   // 主面板读到的「开着的网页对话」和这里用的是同一份。
@@ -47,6 +49,8 @@ test('card states tell a linked step what became of its card', () => {
   store.apply([{ entity: 'nodes', id: 'merged', expectedVersion: 0, data: { id: 'merged', type: 'NextAction', title: 'merged', parentId: 'main', status: 'unfinished', source: {}, user: { mergedInto: 'n1' }, auto: {} } }]);
   assert.deepEqual(cardStates(store, ['gone', 'q', 'n1', 'merged', 'nope', 'main']),
     { gone: 'accepted', q: 'resolved', n1: 'open', merged: 'gone', nope: 'gone', main: 'open' });
+  // 并走的卡告诉悬浮窗由哪张接着，步骤才能跟过去。
+  assert.deepEqual(mergedInto(store, ['merged', 'n1', 'nope']), { merged: { id: 'n1', title: store.row('nodes', 'n1').data.title } });
   store.close();
 });
 

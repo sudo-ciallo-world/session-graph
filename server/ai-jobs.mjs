@@ -616,7 +616,10 @@ export function makeAIJobs({ store, provider, queue = async () => ({}), steps = 
         AND state NOT IN ('closed','unobserved') AND json_extract(sessions.data,'$.inbox') IS NOT 1 LIMIT 1`).get(time - 10 * MINUTE);
       if (due) {
         const q = await queue();
+        // 大类（求职、毕设……）不整棵一起读：下面每段会话在下方按它自己挂的那张卡读。
+        const wide = id => store.row('nodes', id)?.data?.type === 'Project';
         for (const id of new Set([q.mainId, ...(q.queued ?? []), ...(q.ranked ?? [])].filter(Boolean))) {
+          if (wide(id)) continue;
           // Sessions bound anywhere in the task's subtree feed it (same scope as quickContext).
           const sources = taskContext(store, id, {}, 160, 0, true)?.sources ?? [];
           const latest = sources.length ? store.db.prepare(`SELECT max(json_extract(data,'$.latestReplyAt')) AS at
@@ -635,7 +638,7 @@ export function makeAIJobs({ store, provider, queue = async () => ({}), steps = 
         // 12-04: sessions bound outside the queue (thesis, side cards) had no automatic merge at all.
         // Merge where the session is already being read (nearest ancestor whose cursor holds it), so a
         // session re-bound to a child card is not re-read from the start; at most one task per minute.
-        const handled = new Set([q.mainId, ...(q.queued ?? []), ...(q.ranked ?? [])].filter(Boolean));
+        const handled = new Set([q.mainId, ...(q.queued ?? []), ...(q.ranked ?? [])].filter(id => id && !wide(id)));
         const loose = store.db.prepare(`SELECT id, json_extract(data,'$.nodeId') AS node,
             json_extract(data,'$.latestReplyAt') AS at FROM sessions
           WHERE deleted=0 AND json_type(data,'$.latestReplyAt')='integer'
@@ -646,6 +649,7 @@ export function makeAIJobs({ store, provider, queue = async () => ({}), steps = 
           let target = null;
           for (let cur = node, seen = new Set(); cur && !seen.has(cur); cur = store.row('nodes', cur)?.data?.parentId) {
             seen.add(cur);
+            if (cur !== node && wide(cur)) break;
             if (row(store, 'merged:' + cur)?.through?.[source]) { target = cur; break; }
           }
           target ??= store.row('nodes', node)?.data ? node : null;

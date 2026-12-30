@@ -15,19 +15,37 @@ const settled = data => !isTask(data) && (data.user?.accepted === true || status
 const closed = data => isTask(data) && (data.user?.accepted === true || statusOf(data) === 'resolved');
 const hidden = data => Boolean(data.user?.deleted || data.user?.mergedInto || data.auto?.mergedInto ||
   data.auto?.agentEmpty || data.auto?.replaced);
+// 大类整理给的分类；他手动改过的以他为准。没分类的新卡跟着「直接推进」，排在后面。
+export const laneOf = data => data.user?.lane || data.tidy?.lane || (data.tidy?.ask ? 'ask' : '');
+const LANE_RANK = { push: 0, daily: 1, optional: 2, ask: 3 };
 const orderOf = data => Number(data.user?.order ?? data.displayOrder ?? data.auto?.order) || 0;
 
-// 悬浮窗问「这几张卡后来怎样了」：accepted 用户验收过，resolved AI 判定已解决，gone 删了或并走了，open 还没做完。
+// 悬浮窗问「这几张卡后来怎样了」：accepted 用户验收过，resolved AI 判定已解决，gone 删了或并走了，waiting 在等待，open 还没做完。
 export function cardStates(store, ids) {
   return Object.fromEntries(ids.map(id => {
     const data = store.row('nodes', id)?.data;
     return [id, !data || hidden(data) ? 'gone' : data.user?.accepted === true ? 'accepted' :
-      settled(data) || closed(data) ? 'resolved' : 'open'];
+      settled(data) || closed(data) ? 'resolved' : data.status === 'waiting' ? 'waiting' : 'open'];
   }));
 }
 
+/** 并走了的卡现在由哪张卡接着：{旧卡: 接手的卡}。接手的那张也没了就不给。 */
+export function mergedInto(store, ids) {
+  const found = {};
+  for (const id of ids) {
+    let at = id, data = store.row('nodes', id)?.data;
+    for (let hops = 0; data && hops < 8; hops++) {
+      const next = data.user?.mergedInto || data.auto?.mergedInto;
+      if (!next) break;
+      at = next; data = store.row('nodes', next)?.data;
+    }
+    if (at !== id && data && !hidden(data)) found[id] = { id: at, title: data.user?.title || data.auto?.title || data.title || '' };
+  }
+  return found;
+}
+
 /** 从 `starts` 往下，和主面板「没做完」同一条规则：哪些卡没被收掉（scope），其中哪些该显示（kept）。 */
-function openCards(store, starts, stopAt, tasksOnly = false) {
+export function openCards(store, starts, stopAt, tasksOnly = false) {
   const { nodes, children, savedRefs } = store.visibleTree;
   const sessions = store.readRows(`SELECT id,version,data FROM sessions INDEXED BY sessions_state WHERE deleted=0
     AND source IN ('herdr','web') AND state IN ('open','working','idle','blocked','done','dormant')`);
@@ -55,7 +73,8 @@ function openCards(store, starts, stopAt, tasksOnly = false) {
   for (const id of order) {
     const { data } = nodes.get(id);
     if (kept.has(id) || tasksOnly && !isTask(data) && kept.has(data.parentId)) continue;
-    if (!(OWN.has(data.source?.createdBy) || current.has(id) || data.status === 'waiting')) {
+    if (!(OWN.has(data.source?.createdBy) || current.has(id) || data.status === 'waiting' ||
+        data.tidy?.order || data.tidy?.ask || data.user?.lane)) {
       // Cache source ids, never the open/closed decision. Missing rows use the
       // current node's automatic references. An explicit empty list overrides it.
       const active = ref => ref?.messageId && live.has(ref.conversationId);
@@ -75,7 +94,7 @@ function openCards(store, starts, stopAt, tasksOnly = false) {
   return { sessions, scope, kept };
 }
 
-const namesOf = (store, rows, sessions) => {
+export const titlesFor = (store, rows, sessions) => {
   // 会话卡常常还叫「未命名节点」，用和主面板同一套起名规则。
   const names = { nodes: Object.fromEntries(rows) };
   nameUntitled(store, names, sessions);
@@ -90,7 +109,7 @@ export function taskChoices(store) {
   const { sessions, scope, kept } = openCards(store, top, null, true);
   const folders = new Set(scope.filter(id => typeOf(nodes.get(id).data) === 'Project').map(id => nodes.get(id).data.parentId));
   const tasks = scope.filter(id => kept.has(id) && isTask(nodes.get(id).data) && !folders.has(id)).map(id => [id, nodes.get(id).data]);
-  const titleOf = namesOf(store, tasks, sessions), tiers = store.tiers();
+  const titleOf = titlesFor(store, tasks, sessions), tiers = store.tiers();
   const rank = new Map((store.priorityValue().orderedTaskIds ?? []).map((id, index) => [id, index]));
   const place = id => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
   return tasks.map(([id, data]) => {
@@ -117,7 +136,7 @@ export function taskTree(store, taskId) {
     const top = [...nodes].filter(([, row]) => !nodes.has(row.data.parentId)).map(([id]) => id);
     const { sessions, scope, kept } = openCards(store, top, null);
     const roots = top.filter(id => kept.has(id) && isTask(nodes.get(id).data));
-    const titleOf = namesOf(store, roots.map(id => [id, nodes.get(id).data]), sessions);
+    const titleOf = titlesFor(store, roots.map(id => [id, nodes.get(id).data]), sessions);
     const leafCount = id => {
       let count = 0;
       const stack = [...children.get(id) ?? []], seen = new Set([id]);
@@ -179,7 +198,7 @@ export function taskTree(store, taskId) {
     at = row.data.parentId;
   }
 
-  const titleOf = namesOf(store, [[taskId, root.data], ...ancestorRows, ...shown], sessions);
+  const titleOf = titlesFor(store, [[taskId, root.data], ...ancestorRows, ...shown], sessions);
   const ancestors = ancestorRows.map(([id, data]) => ({
     id, type: typeOf(data), title: titleOf(id, data).slice(0, 120),
     ...(tiers.get(id) && { tier: tiers.get(id) }),
@@ -188,6 +207,15 @@ export function taskTree(store, taskId) {
   // 步骤按来源会话挂到对应任务，会话已经关了也要认得出。
   const bySession = store.db.prepare('SELECT id FROM sessions WHERE node=? AND deleted=0');
   const sourcesOf = id => bySession.all(id).map(row => row.id);
+  // 卡上的来源标签（Claude Code、Codex、GPT 网页…）：和主面板一样，只认还开着的会话。
+  const from = new Map();
+  for (const { id, data } of sessions) {
+    if (!data.nodeId || data.state === 'dormant' || data.hasTask === false || (data.source === 'web' && !openWebTab(data))) continue;
+    if (!from.has(data.nodeId)) from.set(data.nodeId, new Set());
+    from.get(data.nodeId).add(data.source !== 'web' ? /^herdr:([^:]+)/.exec(id)?.[1] ?? 'agent'
+      : id.startsWith('claude:') || /^https:\/\/claude\.ai\//.test(data.url ?? '') ? 'claude_web' : 'gpt_web');
+  }
+  const fromOf = id => [...from.get(id) ?? []].sort();
 
   const groups = new Map();
   for (const id of shown.keys()) {
@@ -197,11 +225,15 @@ export function taskTree(store, taskId) {
   const cards = [];
   const walk = parent => {
     const ids = groups.get(parent) ?? [], ownerType = typeOf(nodes.get(parent ?? taskId).data);
-    const manual = ids.some(id => shown.get(id).user?.manualOrder === true);
+    // 他拖过的先后，压过在那之前整理出来的先后。
+    const manual = ids.some(id => { const { user, tidy } = shown.get(id); return user?.manualOrder === true || (user?.orderAt ?? 0) > (tidy?.at ?? 0); });
+    const tidied = ids.some(id => laneOf(shown.get(id)) || shown.get(id).tidy?.order);
     const last = id => shown.get(id).status === 'waiting' || shown.get(id).user?.frozen || statusOf(shown.get(id)) === 'parked' ? 1 : 0;
-    const weight = id => ownerType === 'Task' ? 0 : WEIGHT[tiers.get(id)] ?? 0;
-    const place = id => manual ? 0 : rank.get(id) ?? Number.MAX_SAFE_INTEGER;
-    ids.sort((a, b) => last(a) - last(b) || weight(b) - weight(a) || place(a) - place(b) ||
+    // 整理过的一层按整理出来的先后排，只有「紧急」还能插到最前。
+    const weight = id => tidied ? Number(tiers.get(id) === 'extreme') : ownerType === 'Task' ? 0 : WEIGHT[tiers.get(id)] ?? 0;
+    const place = id => manual ? 0 : tidied ? shown.get(id).tidy?.order ?? Number.MAX_SAFE_INTEGER : rank.get(id) ?? Number.MAX_SAFE_INTEGER;
+    const lane = id => LANE_RANK[laneOf(shown.get(id))] ?? 0;
+    ids.sort((a, b) => last(a) - last(b) || lane(a) - lane(b) || weight(b) - weight(a) || place(a) - place(b) ||
       orderOf(shown.get(a)) - orderOf(shown.get(b)) || (a < b ? -1 : 1));
     const placed = new Set(), sorted = [];
     const put = id => {
@@ -214,16 +246,19 @@ export function taskTree(store, taskId) {
     for (const id of sorted) {
       const data = shown.get(id), task = isTask(data);
       cards.push({ id, type: typeOf(data), title: titleOf(id, data).slice(0, 300), parent,
+        ...(laneOf(data) && { lane: laneOf(data) }), ...(data.tidy?.why && { why: data.tidy.why }),
+        ...(data.tidy?.due && { due: data.tidy.due }), ...(data.tidy?.ask && !data.user?.lane && { ask: data.tidy.ask }),
         ...(task && { tier: tiers.get(id) ?? '' }), ...(task && settledCount.has(id) && { settled: settledCount.get(id) }),
         ...(data.status === 'waiting' && { waiting: true }),
         ...((data.user?.frozen || statusOf(data) === 'parked') && { frozen: true }),
-        ...(task && { sources: sourcesOf(id) }) });
+        ...(task && { sources: sourcesOf(id) }), ...(task && from.has(id) && { from: fromOf(id) }) });
       walk(id);
     }
   };
   walk(null);
-  return { taskId, title: titleOf(taskId, root.data), settled: settledCount.get(taskId) ?? 0, ancestors, cards,
-    sources: sourcesOf(taskId),
+  return { taskId, title: titleOf(taskId, root.data), state: cardStates(store, [taskId])[taskId],
+    settled: settledCount.get(taskId) ?? 0, ancestors, cards,
+    sources: sourcesOf(taskId), from: fromOf(taskId),
     before: dependencies.filter(row => row.from === taskId && row.title).map(({ to, title, open, waiting }) => ({ id: to, title, open, waiting })),
     after: dependencies.filter(row => row.to === taskId && row.open).map(({ from }) =>
       ({ id: from, title: store.row('nodes', from)?.data?.title ?? '' })) };
