@@ -2,43 +2,50 @@
 
 English | [简体中文](README.zh-CN.md)
 
-I run many AI chats and coding agents at the same time, and I kept losing track of which one had finished and what I had to do next. Session Graph reads their replies, sorts them into one tree of tasks and shows me the next step.
+Turns your open ChatGPT and Claude chats into one task tree, so you can see what to do next when you come back.
 
-A model keeps updating the tree while I rearrange it by hand. My changes always win.
+**[Live demo](https://sudo-ciallo-world.github.io/session-graph/demo/?lang=en)** (no install, 12 sample chats) · [How it works](#how-it-works) · [Data and privacy](#data-and-privacy) · [Status and plans](#status-and-plans) · [Limits](#limits)
 
-![Task tree before the move. The question card sits under Build the dashboard](docs/task-tree.png)
+![Twelve chats fly into one task tree. One card stays lit, the pointer marks it done and the next card takes its place](docs/next-step.gif)
 
-Here I moved the question card, framed in red, to the left branch. The model then rewrote its title and asked for the old place back. The new title was accepted and the card stayed where I put it.
+> [!NOTE]
+> This is the setup the author uses every day. **There is no one-click install yet**, and it has only been used on Windows with one Chromium browser. To see what it does, open the live demo above. Before you try to run it yourself, read [Limits](#limits).
 
-![The same tree after the move and a model update. The question card now sits under Store readings without gaps](docs/after-manual-move.png)
+## How it works
 
-The screenshots show the browser extension with synthetic data. The interface is in Chinese, its labels were translated for this page.
+With a pile of ChatGPT and Claude chats open, it is easy to lose track of which ones have finished and what you meant to do with the answers.
 
-I have used it every day since August 2026. On 24 December my own tree held about 26,000 cards from 1,600 conversations.
+Session Graph is a browser extension plus a local server. Together they sort those chats into one task tree:
 
-## Try it in ten seconds
+- **Reads and sorts replies.** The extension reads finished replies on the ChatGPT and Claude web pages. **A model you configure** decides which task each one belongs to and turns the tasks, questions, conclusions and next steps in it into cards.
+- **Takes you back to the reply.** Double-click a card to open the original chat, scrolled to the reply the card came from.
 
-You need **Node.js 24**. There is nothing to install, and the demos need no browser, account or model key.
+## Drag a card, and the AI can't move it back
 
-```sh
-git clone https://github.com/sudo-ciallo-world/session-graph.git
-cd session-graph
-node examples/manual-move.mjs
-node examples/crash-recovery.mjs
-```
+![A card is dragged into another task. The model then renames it and asks for the old place. The new title is accepted, the move is refused](docs/drag.gif)
 
-The first demo moves a task by hand, then lets a model patch and a full reorganization ask for the old place. The task stays.
+The AI keeps updating the tree while you use it. It files new replies under the right task and improves titles, but it does not override your own decisions:
 
-The second one kills the database process in the middle of writing and opens it again:
+- A card you have dragged stays where you put it.
+- Only you can close a task. The AI can at most suggest that it is done.
 
-```text
-confirmed before the kill: 201
-still there after reopening: 201
-```
+See [How my changes win](#how-my-changes-win) for the mechanism.
+
+## Data and privacy
+
+- **Stored locally.** The task tree and the replies the extension reads are kept in a SQLite file on your own computer.
+- **Sorted by the model you choose.** To sort replies, their text is sent to the model you configure.
+
+## Status and plans
+
+- **In daily use** since August 2026. On 24 December the author's tree held about **26,000 cards** from more than **1,600 conversations**.
+- **Planned: agents.** The author already uses this part every day, but it is built around one personal setup and has to be reworked before it can be open-sourced.
 
 ## How the pieces fit
 
 ![Architecture. Web chats go through the browser extension and terminal agents through their transcripts into a local server that owns the task graph. The overlay, the phone page and the focus app read from it](docs/architecture.svg)
+
+The part of the diagram that reads terminal agents is not open source yet. What works today is the browser route.
 
 | Folder | What it does | Built with |
 | --- | --- | --- |
@@ -83,6 +90,15 @@ These four problems taught me the most. Each link has the symptom, my wrong firs
 
 ## Tests
 
+To run the demo from the top of this page locally, use `node examples/task-tree.mjs`. It needs Node.js 24 and no packages.
+
+Two more demos check manual moves and recovery in code. `node examples/manual-move.mjs` lets a model patch and a full reorganization ask for the old place. `node examples/crash-recovery.mjs` kills the database process in the middle of writing and opens it again:
+
+```text
+confirmed before the kill: 201
+still there after reopening: 201
+```
+
 ```sh
 npm test
 ```
@@ -91,8 +107,9 @@ About 690 tests, all with synthetic data. They run on every push. I left out aro
 
 ## Limits
 
+- You need Windows, Chrome 138 or a newer Chromium browser, Node.js 24 and access to a model of your own. Other systems are untested.
 - This is my own daily setup, not an installer. The server starts from a config file but expects its first data from the extension, and the model settings are mine.
-- I only use it on Windows with one user and one Chromium browser.
+- I am the only user so far, on one browser.
 - Code comments and the interface are mostly in Chinese. "FocusFlow" in file names is the old name of the focus app.
 - Private wording and model provider details were replaced in this copy. All sample data is synthetic.
 
