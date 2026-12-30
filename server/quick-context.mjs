@@ -59,6 +59,22 @@ function initial(source, last, baseline) {
   return { ...empty, legacy: baseline.get(source)?.legacy ?? empty.legacy };
 }
 
+// 一条消息只整理一次，不管当时是在哪张卡下面读的。会话被并走、挪走，或者改由上面的大类来读时，
+// 新的那张卡没有自己的记号，以前会从第一条重读，把合并掉的旧卡又建一遍（2026-12-29：一小时多出三百多张）。
+export function furthestCursors(store, sources) {
+  const best = new Map();
+  const rows = store.db.prepare(`SELECT j.key AS source, j.value AS cursor FROM meta, json_each(meta.data,'$.through') AS j
+    WHERE meta.deleted=0 AND meta.id>='merged:' AND meta.id<'merged;' AND j.type='object'
+    AND j.key IN (SELECT value FROM json_each(?))`).all(JSON.stringify(sources));
+  for (const { source, cursor } of rows) best.set(source, later(best.get(source), JSON.parse(cursor)));
+  return best;
+}
+function later(a, b) {
+  if (!a || !b) return a ?? b;
+  const key = (x, y) => !x ? y : !y ? x : compareKeys(x, y) >= 0 ? x : y;
+  return { ...a, legacy: key(a.legacy, b.legacy), captured: key(a.captured, b.captured) };
+}
+
 export function migrateQuickCursors(store, baseline) {
   const ops = [];
   for (const { id } of store.taskList().tasks) {
@@ -76,7 +92,7 @@ export function quickContext(store, id, last, baseline, limit = 250) {
   const ctx = taskContext(store, id, {}, 160, 0, true);
   if (!ctx) return null;
   const through = Object.fromEntries(Object.entries(last?.through ?? {}));
-  const candidates = [];
+  const candidates = [], furthest = furthestCursors(store, ctx.sources);
   const legacyRead = store.db.prepare(`SELECT id,version,data,position,0 AS captured
     FROM messages WHERE source=? AND deleted=0 AND ${capturedAt}=0
     AND (position,id)>(?,?) ORDER BY position,id LIMIT ?`);
@@ -86,7 +102,7 @@ export function quickContext(store, id, last, baseline, limit = 250) {
     AND NOT (${capturedAt}<=? AND position<=?)
     ORDER BY ${capturedAt},position,id LIMIT ?`);
   for (const source of ctx.sources) {
-    const cursor = initial(source, last, baseline);
+    const cursor = later(initial(source, last, baseline), furthest.get(source));
     through[source] = cursor;
     const already = baseline.get(source)?.done;
     let key = cursor.legacy, count = 0;
