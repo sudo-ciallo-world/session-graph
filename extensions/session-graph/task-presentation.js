@@ -97,18 +97,38 @@ export function taskSourceIds(graph) {
   return ids;
 }
 
+// 2026-12-29 大类整理定下的分类（规则和 sg-core task-tree.mjs 同一份）：他自己改过的优先，拿不准的单独一类。
+export const LANES = [["push", "直接推进"], ["daily", "日常做"], ["optional", "可选"], ["ask", "拿不准，要你定"]];
+const LANE_RANK = { daily: 1, optional: 2, ask: 3 };
+export const laneOf = node => node?.user?.lane || node?.tidy?.lane || (node?.tidy?.ask ? "ask" : "");
+export const isTidied = node => Boolean(laneOf(node) || node?.tidy?.order);
+// 同一层整理过就按「分类 → 整理出来的先后」排；他在整理之后又拖过的，以他拖的为准。没整理过返回 null。
+export function tidyOrder(nodes, orderOf, urgent = () => 0) {
+  if (!nodes.some(isTidied)) return null;
+  const manual = nodes.some(node => node.user?.manualOrder === true || (node.user?.orderAt ?? 0) > (node.tidy?.at ?? 0));
+  const place = node => manual ? orderOf(node) : node.tidy?.order ?? Number.MAX_SAFE_INTEGER;
+  return [...nodes].sort((a, b) => (LANE_RANK[laneOf(a)] ?? 0) - (LANE_RANK[laneOf(b)] ?? 0) ||
+    urgent(b) - urgent(a) || place(a) - place(b) || orderOf(a) - orderOf(b) || (a.id < b.id ? -1 : 1));
+}
+
 // Waiting work waits on the outside world, not on a page or Agent, so a closed
 // tab or a parked Agent never hides it; only acceptance or completion does.
 export function inactiveAgentNodeIds(graph, sources = taskSourceIds(graph)) {
   const open = openSourceConversationIds(graph);
   const waiting = waitingPresentation(graph).scope;
+  // 整理过的卡是他的待办，不再跟着来源会话一起消失；上面的几层也留着。
+  const kept = new Set();
+  for (const node of Object.values(graph.nodes || {})) {
+    if (!isTidied(node)) continue;
+    for (let at = node; at && !kept.has(at.id); at = graph.nodes[effectiveParentId(at)]) kept.add(at.id);
+  }
   return new Set([...supersededAgentNodeIds(graph), ...[...sources].filter(([nodeId, ids]) => ids.size &&
     [...ids].every(id => {
     if (["ctg-inbox", "desktop", "manual"].includes(id)) return false;
     const session = graph.agentSessions?.[id];
     return id.startsWith("herdr:") ? Boolean(session &&
       (session.open === false || session.dormant || session.hasTask === false)) : !open.has(id);
-  })).map(([id]) => id)].filter(id => !waiting.has(id)));
+  })).map(([id]) => id)].filter(id => !waiting.has(id) && !kept.has(id)));
 }
 
 export function taskPresentation(graph) {

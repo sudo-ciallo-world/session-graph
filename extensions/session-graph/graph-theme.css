@@ -473,6 +473,24 @@ body { grid-template-rows: 54px minmax(0, 1fr); }
 :is(.graph-shelf .graph-forest, .graph-tier-row) > .mind-entry > .node-anchor:only-child { display: flex; flex: 1 1 auto; }
 .graph-shelf .mind-node.waiting { min-height: 108px; }
 
+/* 2026-12-29: a tidied category reads as 直接推进 / 日常做 / 可选 / 拿不准, each under its own full-width heading. */
+.lane-head {
+  display: flex; flex: 1 0 100%; align-items: center; gap: 8px; margin: 14px 0 -8px; color: var(--muted); font-size: 13px;
+}
+.lane-head:first-child { margin-top: 0; }
+.lane-head b { color: var(--text); font-weight: 650; }
+.lane-head[data-lane="optional"] b { color: var(--muted); }
+.lane-head[data-lane="ask"] b { color: #9a5a00; }
+.lane-head::after { flex: 1; height: 1px; background: var(--line-strong); content: ""; opacity: .6; }
+.mind-children:has(> .lane-head) { position: relative; width: 1180px; align-items: stretch; }
+.mind-children:has(> .lane-head) > .mind-entry { align-items: stretch; }
+.mind-children:has(> .lane-head) > .mind-entry > .node-anchor:only-child { display: flex; flex: 1 1 auto; }
+.mind-children:has(> .lane-head)::before {
+  position: absolute; top: -58px; left: 50%; width: 0; height: 58px; border-left: 1.5px solid var(--line-strong); content: "";
+}
+.relation-layer path.relation-parent.relation-laned:not(.lit) { opacity: 0; }
+.node-ask { margin: 6px 0 0; color: #9a5a00; font-size: 12px; line-height: 1.5; }
+
 /* Local Agents: one look each, same hues as the Herdr sidebar. */
 .source-chip[data-agent] {
   --agent-color: #7b8794;
@@ -524,6 +542,7 @@ body { grid-template-rows: 54px minmax(0, 1fr); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .source-chip[data-agent] { --src: color-mix(in srgb, var(--agent-color) 70%, #fff); }
   :root:not([data-theme="light"]) .source-chip[data-agent="agy"] { --src: #e6ecf2; }
+  :root:not([data-theme="light"]) :is(.lane-head[data-lane="ask"] b, .node-ask) { color: #f0b65a; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mind-node a.source-chip:hover, .mind-node .node-actions > .accept-node:hover:not(:disabled) { transform: none; }

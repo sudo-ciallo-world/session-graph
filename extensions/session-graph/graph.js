@@ -29,7 +29,7 @@ import { applyManualNodeDrop } from "./priority-core.js";
 import { goalChannelLabel, normalizeGoalChannel, GOAL_CHANNEL_IDS, GOAL_CHANNEL_LABELS } from "./goal-channels.js";
 import { createReminderField, createLazyRelations, createQuickEditor, enhanceEditor, saveWaitingDraft } from "./editor-tools.js";
 import { reminderLabel, reminderTime } from "./waiting-reminder-time.js";
-import { taskPresentation, waitingAttentionOrder, waitingPresentation, inactiveAgentNodeIds } from "./task-presentation.js";
+import { taskPresentation, waitingAttentionOrder, waitingPresentation, inactiveAgentNodeIds, LANES, laneOf, tidyOrder } from "./task-presentation.js";
 import { installGraphLegend } from "./graph-legend.js";
 import { renderDailyUsage } from "./usage-daily-view.js";
 import { renderRoleModels } from "./role-models-view.js";
@@ -819,6 +819,9 @@ function sortedLayoutNodes(nodes, resolvedRanks) {
   const parentId = state.layoutParents.get(nodes[0]?.id), parent = parentId && nodeById(parentId);
   const oneTask = parent && effectiveType(parent) === "Task" && nodes.every(node => state.layoutParents.get(node.id) === parentId);
   const weight = (node) => oneTask ? 0 : TIER_WEIGHT[rows.get(node.id)?.tier] || 0;
+  // 整理过的一层按分类和整理出来的先后，只有「极高」还能插到同类最前；他之后拖过的听他的。
+  const tidied = tidyOrder(nodes, effectiveOrder, (node) => Number(rows.get(node.id)?.tier === "extreme"));
+  if (tidied) return tidied;
   const manual = nodes.some((node) => hasUserOrder(node));
   const sorted = [...nodes].sort((a, b) => {
     const byTier = weight(b) - weight(a);
@@ -1665,6 +1668,10 @@ function createMindNode(node, childCount) {
   // open-question alert and the lock still say something the card can't.
   if (stateMark && effectiveStatus(node) !== "resolved") topline.append(stateMark);
   article.append(topline);
+  // 拿不准的卡把要他定的那句话写在卡上；有截止日期的写日期。
+  const ask = laneOf(node) === "ask" ? node.tidy.ask : "";
+  if (ask) article.append(createElement("p", "node-ask", ask));
+  else if (node.tidy?.why) titleText.title = `${effectiveTitle(node)}\n排在这里：${node.tidy.why}`;
   if (["Task", "Project"].includes(type)) {
     const meta = createElement("div", "node-task-meta");
     if (type === "Task" || type === "Project") {
@@ -1704,6 +1711,13 @@ function createMindNode(node, childCount) {
     const time = createElement("time", `node-reminder${due ? " due" : ""}`, `${due ? "提醒已到" : "提醒"} ${reminderAt}`);
     time.dateTime = node.user.waitingReminder;
     time.title = due ? "等待提醒时间已到" : "到这个时间会在侧栏和悬浮窗的「要我处理」里提醒你";
+    foot.append(time);
+  }
+  if (node.tidy?.due && !reminderAt) {
+    const [, month, day] = node.tidy.due.split("-").map(Number);
+    const left = (Date.parse(`${node.tidy.due}T23:59:59`) - Date.now()) / 86_400_000;
+    const time = createElement("time", `node-reminder${left < 3 ? " due" : ""}`, `${left < 0 ? "已过期" : "截止"} ${month}月${day}日`);
+    time.dateTime = node.tidy.due;
     foot.append(time);
   }
   if (sourceRow) foot.append(sourceRow);
@@ -1937,7 +1951,7 @@ function createEntry(node, children, visited) {
     state.settledCounts.get(node.id) || 0, state.settledShown.has(node.id),
     currentNowIds().has(node.id),
     state.graph.priority?.items?.[node.id]?.suggestedRoute,
-    state.taskPresentation.get(node.id), state.waitingScopeIds.has(node.id),
+    state.taskPresentation.get(node.id), state.waitingScopeIds.has(node.id), laneOf(node), node.tidy?.ask, node.tidy?.due, node.tidy?.why,
     nodeStatusLabel(node), agentFocusFor(node.id),
     (state.taskPresentation.get(node.id)?.agents || []).map(agent =>
       sessionFocusTarget(state.graph.agentSessions?.[agent.id]))]);
@@ -1974,15 +1988,37 @@ function createEntry(node, children, visited) {
       skipped.push(...(children.get(hidden.id) || []));
     }
     if (aside.length) entries.push(siblingPill(cached, node.id, open.map(child => child.id), aside.length));
+    // 整理过的大类按「直接推进 / 日常做 / 可选 / 拿不准」一段一段排，每段一行小标题。
+    const lanes = !open.length && childNodes.some(laneOf);
+    let lane = null;
     for (const child of open.length ? open : childNodes) {
       const childEntry = createEntry(child, children, visited);
-      if (childEntry) entries.push(childEntry);
+      if (!childEntry) continue;
+      const next = laneOf(child) || "push";
+      if (lanes && next !== lane) {
+        lane = next;
+        entries.push(laneHead(cached, lane, childNodes.filter(item => (laneOf(item) || "push") === lane).length));
+      }
+      entries.push(childEntry);
     }
     reconcileGraphChildren(childContainer, entries);
     if (entries.length) parts.push(childContainer);
   }
   reconcileGraphChildren(entry, parts);
   return entry;
+}
+
+function laneHead(cached, lane, count) {
+  cached.lanes ??= new Map();
+  if (!cached.lanes.has(lane)) {
+    const head = createElement("p", "lane-head");
+    head.dataset.lane = lane;
+    head.append(createElement("b", "", LANES.find(([id]) => id === lane)?.[1] || lane), createElement("span", ""));
+    cached.lanes.set(lane, head);
+  }
+  const head = cached.lanes.get(lane);
+  if (head.lastChild.textContent !== String(count)) head.lastChild.textContent = String(count);
+  return head;
 }
 
 function siblingPill(cached, parentId, openIds, count) {
@@ -3055,6 +3091,7 @@ function measureRelationGeometry() {
     const entry = element.closest(".mind-entry");
     const layoutParent = entry?.parentElement.closest(".mind-entry")?.dataset.entryId || "";
     return [id, { element, layoutParent, shelf: Boolean(entry?.closest(".graph-shelf")),
+      laned: Boolean(entry?.parentElement.querySelector(":scope > .lane-head")),
       left: (rect.left - layerRect.left) / state.scale,
       top: (rect.top - layerRect.top) / state.scale,
       width: rect.width / state.scale, height: rect.height / state.scale }];
@@ -3120,7 +3157,8 @@ function measureRelationGeometry() {
     const parentId = state.layoutParents.get(id), from = boxes.get(parentId);
     if (!from || from.shelf !== to.shelf) continue;
     const { hoisted, d } = parentCurve(from, to, firstRow.get(parentId));
-    const parentPath = svgPath(`relation-parent${hoisted ? " relation-hoisted" : ""}`, d);
+    // 分了段的卡靠小标题就看得出归谁，线只在鼠标放上去时亮，不然全从别的卡背后穿过去。
+    const parentPath = svgPath(`relation-parent${hoisted ? " relation-hoisted" : ""}${to.laned ? " relation-laned" : ""}`, d);
     parentPath.setAttribute("marker-end", "url(#task-child-dot)");
     parentPath.setAttribute("marker-start", "url(#task-parent-ring)");
     addPath(parentPath, from, to);
@@ -3729,7 +3767,8 @@ function reorderRenderedGraphForPriority() {
     const directEntries = [...container.children].filter(
       (child) => child.classList?.contains("mind-entry")
     );
-    if (directEntries.length < 2) continue;
+    // 整理过的一段段不按 AI 排名走，挪动只会把小标题和卡片拆开。
+    if (directEntries.length < 2 || container.querySelector(":scope > .lane-head")) continue;
     const byId = new Map(
       directEntries.map((entry) => [entry.dataset.entryId, entry])
     );
