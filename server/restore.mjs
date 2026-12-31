@@ -33,6 +33,15 @@ export async function restore({ directory, journalDirectory, target, at, allowEm
           if (row.seq === firstSeq) store.verifyJournalRow(row);
           if (row.seq <= firstSeq) continue;
           if (row.at > at) break replay;
+          if (row.seq <= seq) {
+            // Two services started at once can append the same rows twice. Only an exact repeat may be skipped.
+            const pending = transaction.find(item => item.seq === row.seq);
+            if (pending ? JSON.stringify(pending) !== JSON.stringify(row) : row.seq <= store.now().floor) {
+              throw new Error('Journal repeats a sequence with different or unverifiable contents; restore output must not be used');
+            }
+            if (!pending) store.verifyJournalRow(row);
+            continue;
+          }
           if (row.seq !== ++seq || journalName(row.at) !== name || row.at <= current.at ||
               (transaction.length && (row.tx !== transaction[0].tx || row.at !== transaction[0].at))) {
             throw new Error('Journal gap or incomplete transaction; restore output must not be used');
