@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Journal } from './journal.mjs';
+import { claimWriter } from './single-writer.mjs';
 import { Store, publicChange, overlayCard, overlayCreatedAt } from './store.mjs';
 import { checkImportDigest, digestOf, importBytes } from './migration.mjs';
 import { scheduleSnapshots } from './snapshots.mjs';
@@ -722,6 +723,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       stack: serviceStack(error),
       ...(modelContext && { ...modelContext, ...modelErrorLog(error, [...secrets, ...secretFields(models)]) }) }));
   };
+  const writer = await claimWriter(config.database, { waitMs: config.writerWaitMs });
   const store = new Store(config.database, { guardCards: true, journal: new Journal(config.journalDirectory, { onError: report }) });
   store.treeWire(true);
   store.warmGroups();
