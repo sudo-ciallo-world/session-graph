@@ -208,3 +208,39 @@ test('an older reward consumer cannot see awards requiring the new ledger', asyn
     } finally { await reader.cancel(); }
   }
 });
+
+test('auto-ops herdr sessions do not issue session-close awards and are flagged autoOps', t => {
+  const store = new Store(':memory:');
+  t.after(() => store.close());
+  // Case 1: matched by 运维· title
+  applySource(store, { type: 'presence', payload: {
+    conversationId: 'ops-title', state: 'working', source: 'herdr', agent: 'agy', title: '运维·repo-autopush',
+  } });
+  applySource(store, { type: 'presence', payload: {
+    conversationId: 'ops-title', state: 'closed', source: 'herdr', agent: 'agy', title: '运维·repo-autopush',
+  } });
+  assert.equal(store.row('rewards', 'award:session:ops-title'), null);
+  assert.equal(store.row('sessions', 'ops-title').data.autoOps, true);
+
+  // Case 2: title rewritten to something generic, matched by first user prompt
+  applySource(store, { type: 'capture', payload: {
+    conversationId: 'ops-prompt', state: 'working', source: 'herdr', agent: 'agy', title: '修复脚本异常',
+    messages: [{ id: 'agy:0', role: 'user',
+      text: '请完整阅读并执行 C:\\logs\\auto-ops-runs\\20261230-foo.prompt.md 中的 Port Dashboard 自动运维修复任务' }],
+  } });
+  applySource(store, { type: 'presence', payload: {
+    conversationId: 'ops-prompt', state: 'closed', source: 'herdr', agent: 'agy', title: '修复脚本异常',
+  } });
+  assert.equal(store.row('rewards', 'award:session:ops-prompt'), null);
+  assert.equal(store.row('sessions', 'ops-prompt').data.autoOps, true);
+
+  // Case 3: normal user session discussing ops still earns award
+  applySource(store, { type: 'presence', payload: {
+    conversationId: 'user-ops-chat', state: 'working', source: 'herdr', agent: 'agy', title: '盘点常驻应用的统一运维覆盖',
+  } });
+  applySource(store, { type: 'presence', payload: {
+    conversationId: 'user-ops-chat', state: 'closed', source: 'herdr', agent: 'agy', title: '盘点常驻应用的统一运维覆盖',
+  } });
+  assert.ok(store.row('rewards', 'award:session:user-ops-chat')?.data?.entry);
+  assert.equal(store.row('sessions', 'user-ops-chat').data.autoOps, undefined);
+});

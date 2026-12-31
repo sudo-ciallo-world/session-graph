@@ -1085,6 +1085,34 @@ export function isPhantomHerdr(session, cardData = null) {
   return !(!session.workTracking && session.agent === 'agy' && Boolean(title) && !placeholderTitle(title));
 }
 
+const AUTO_OPS_TITLE_RE = new RegExp(
+  [
+    '^\\s*运维[·•]',
+    '^\\s*(?:执行|修复)?\\s*(?:Port Dashboard|galgame-alarm)\\s*(?:自动运维|自动化运维|auto[- ]?ops|automated\\s+ops)(?:\\s*(?:修复|任务|故障|问题|task|fix))*\\s*$',
+    '^\\s*Execute\\s+Port\\s+Dashboard\\s+(?:auto[- ]?ops|automated\\s+ops)(?:\\s*(?:task|fix))*\\s*$',
+  ].join('|'),
+  'iu',
+);
+const AUTO_OPS_PROMPT_RE = /Port Dashboard 自动运维修复任务|你是本机 Port Dashboard 自动运维修复 Agent|auto-ops-runs[\\/][^\\s]*\.prompt\.md/u;
+
+export function isAutoOpsSession(store, sessionId, session, cardData = null) {
+  if (!session || session.source !== 'herdr') return false;
+  const titles = [session.title, cardData?.title, cardData?.auto?.title, cardData?.user?.title];
+  if (titles.some(t => typeof t === 'string' && AUTO_OPS_TITLE_RE.test(t.trim()))) return true;
+  if (!store?.db || !sessionId) return false;
+  try {
+    const row = store.db.prepare(
+      'SELECT data FROM messages WHERE source=? AND deleted=0 ORDER BY position, id LIMIT 1'
+    ).get(sessionId);
+    if (row?.data) {
+      const msg = JSON.parse(row.data);
+      const body = String(msg?.text ?? msg?.content ?? '');
+      if (AUTO_OPS_PROMPT_RE.test(body)) return true;
+    }
+  } catch { /* best-effort check */ }
+  return false;
+}
+
 export function applySource(store, { type, payload, receipt, at = store.clock(), coldDirectory, nativeTaskId, closeProof }) {
   const id = text(payload.conversationId, 500), kind = payload.source;
   if (!id || !['web', 'herdr'].includes(kind)) throw problem(422, 'invalid_source');
@@ -1210,9 +1238,11 @@ export function applySource(store, { type, payload, receipt, at = store.clock(),
     const floor = kind === 'herdr' ? agentDurationTier(store, cardId, at, { id, data: next }) : 'low';
     next.completionTier ??= completionTier(store, cardData, floor);
     const taskId = !wasDone && !next.closedAt ? boundTask(store, id, next) : null;
+    const autoOps = isAutoOpsSession(store, id, next, cardData);
+    if (autoOps) next.autoOps = true;
     const canComplete = cardData && !others && cardData.status !== 'completed' &&
       !protectedFromAutoAcceptance(cardData) && !manualWaitScope(store, cardId);
-    if (!wasDone && !next.closedAt && cardData && (canComplete || (taskId && !manualWaitScope(store, cardId))) &&
+    if (!autoOps && !wasDone && !next.closedAt && cardData && (canComplete || (taskId && !manualWaitScope(store, cardId))) &&
         (!next.inbox || herdr))
       award(store, ops, cardData, at, floor, { sessionId: id, taskId });
     if (canComplete) {
