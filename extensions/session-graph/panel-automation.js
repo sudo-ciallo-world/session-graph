@@ -1,7 +1,7 @@
-const CHATGPT = new Set(["chatgpt.com", "chat.openai.com", "claude.ai"]);
+import { WEB_CHAT_PATTERNS, webProvider } from "./web-source.js";
+
 export function isChatPage(url) {
-  try { const u = new URL(url); return u.protocol === "https:" && CHATGPT.has(u.hostname); }
-  catch { return false; }
+  return Boolean(webProvider(url));
 }
 
 export function installPanelAutomation() {
@@ -256,7 +256,7 @@ export function installPanelAutomation() {
     const versionKey = "sg:panel:page-version";
     if ((await chrome.storage.session.get(versionKey))[versionKey] === 17) return;
     const tabs = await chrome.tabs.query({
-      url: ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://claude.ai/*"]
+      url: WEB_CHAT_PATTERNS
     });
     await Promise.all(tabs.filter(tab => !tab.discarded).map(tab => chrome.scripting.executeScript({
       target: { tabId: tab.id }, files: ["panel-page.js"],

@@ -1,3 +1,4 @@
+import { rainbow } from "./agent-mark.js";
 import { pendingSource, SOURCE_LOGOS } from "./pending-source.js";
 
 export function decoratePendingSource(element, row) {
@@ -19,6 +20,7 @@ export function sourceLogo(source) {
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(svg.namespaceURI, "path");
   path.setAttribute("d", SOURCE_LOGOS[source.logo]);
+  if (source.logo === "gemini") { svg.append(rainbow("gemini-rainbow")); path.style.fill = "url(#gemini-rainbow)"; }
   svg.append(path);
   return svg;
 }

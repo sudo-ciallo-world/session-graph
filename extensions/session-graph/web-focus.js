@@ -1,16 +1,16 @@
 import { effectiveMessageRefs, effectiveStatus } from "./graph-core.js";
 import { openSourceConversationIds } from "./conversation-presence.js";
-import { webConversationId } from "./web-source.js";
+import { webConversationId, webProvider, webSite } from "./web-source.js";
 
 export function checkedWebTarget(target) {
   let url;
   try { url = new URL(target?.url); } catch { throw new Error("缺少有效的对话网页地址"); }
   if (url.protocol !== "https:" || url.username || url.password || url.port ||
-      !["chatgpt.com", "chat.openai.com", "claude.ai"].includes(url.hostname) ||
-      !/^(?:\/chat\/[^/]+\/?|(?:\/g\/[^/]+)?\/c\/[^/]+\/?)$/.test(url.pathname) ||
+      !webProvider(url.href) ||
+      !/^(?:\/chat\/[^/]+|(?:\/g\/[^/]+)?\/c\/[^/]+|(?:\/u\/\d+)?\/(?:app|gem\/[^/]+)\/[^/]+)\/?$/.test(url.pathname) ||
       !target.conversationId || webConversationId(url.href) !== target.conversationId ||
       /[\x00-\x20/\\]/.test(target.conversationId))
-    throw new Error("网页地址与 GPT/Claude 对话身份不一致");
+    throw new Error("网页地址与 GPT/Claude/Gemini 对话身份不一致");
   url.search = ""; url.hash = "";
   return { conversationId: target.conversationId, url: url.href };
 }
@@ -104,7 +104,7 @@ export function nodeWebFocus(graph, nodeId, sources = {}, bindingIds, mergedSour
 }
 
 function webChoiceLabel(target, sources) {
-  const site = new URL(target.url).hostname === "claude.ai" ? "Claude" : "GPT";
+  const site = webSite(webProvider(target.url)).short;
   const title = String(sources[target.conversationId]?.title || "").trim();
   return title ? `${site} · ${title.slice(0, 40)}` : `${site} 对话`;
 }

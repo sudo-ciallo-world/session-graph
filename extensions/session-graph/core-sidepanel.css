@@ -17,13 +17,14 @@
   --honey: #d9822b; --honey-soft: #fff3e0; --honey-ink: #8a4b0f; --honey-line: #ebb26a; --honey-pill-ink: #ffffff;
   --frozen-surface: linear-gradient(135deg, rgba(231,239,246,.96) 0%, rgba(241,245,249,.98) 52%, rgba(226,236,245,.96) 100%);
   --frozen-border: #c5d6e6; --frozen-ink: #3d627d; --frozen-badge: rgba(255,255,255,.78);
+  --gem-1: #1d58c0; --gem-2: #7a2bcb; --gem-3: #b72a20; --gem-4: #8f5200; --gem-5: #19692f;
   --card-shadow: 0 2px 8px rgba(23,38,30,.06);
   --toast-bg: #17231d; --toast-ink: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: backup714; --surface: #1b211e; --tray: #1f2622; --hover: #28302c;
+    --canvas: rgb(18 23 20); --surface: #1b211e; --tray: #1f2622; --hover: #28302c;
     --text: #eef4f0; --text-2: #c4d1ca; --muted: #a0aba5; --quiet: #7d8982; --line: #303a35; --line-strong: #46534c;
     --accent: #69d4a7; --accent-soft: #193b2d; --accent-ink: #8ce1bd;
     --wait: #efb168; --wait-pill: #efb168; --wait-pill-ink: #2a1a08;
@@ -32,17 +33,18 @@
     --p-high-b: #7a3a33; --p-med-b: #6e5424; --p-low-b: #355c41; --p-none-b: #3a4540;
     --t-high: #e0675c; --t-high-ink: #ffb4ab; --t-med: #d9a040; --t-low: #6fbf82; --t-none: #67736d;
     --high-shadow: none;
+    --gem-1: #9cc0ff; --gem-2: #dcb8ff; --gem-3: #ffada5; --gem-4: #ffcf86; --gem-5: #92e6ab;
     --src-web: #4fc2b4; --src-inbox: #6cb8e6; --src-cweb: #e2b25c; --src-desk: #b39cf0;
     --honey: #efb168; --honey-soft: #3d2918; --honey-ink: #f2c77e; --honey-line: #8a5a20; --honey-pill-ink: #2a1a08;
     --frozen-surface: linear-gradient(135deg, rgba(28,42,58,.94) 0%, rgba(25,34,46,.97) 55%, rgba(28,42,58,.94) 100%);
     --frozen-border: rgba(105,148,184,.42); --frozen-ink: #8cb8dc; --frozen-badge: rgba(34,48,64,.85);
     --card-shadow: none;
-    --toast-bg: #eef4f0; --toast-ink: backup714;
+    --toast-bg: #eef4f0; --toast-ink: rgb(18 23 20);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: backup714; --surface: #1b211e; --tray: #1f2622; --hover: #28302c;
+  --canvas: rgb(18 23 20); --surface: #1b211e; --tray: #1f2622; --hover: #28302c;
   --text: #eef4f0; --text-2: #c4d1ca; --muted: #a0aba5; --quiet: #7d8982; --line: #303a35; --line-strong: #46534c;
   --accent: #69d4a7; --accent-soft: #193b2d; --accent-ink: #8ce1bd;
   --wait: #efb168; --wait-pill: #efb168; --wait-pill-ink: #2a1a08;
@@ -50,13 +52,14 @@
   --p-high-s: #3a2220; --p-med-s: #352a17; --p-low-s: #1c2b21; --p-none-s: #1b211e;
   --p-high-b: #7a3a33; --p-med-b: #6e5424; --p-low-b: #355c41; --p-none-b: #3a4540;
   --t-high: #e0675c; --t-high-ink: #ffb4ab; --t-med: #d9a040; --t-low: #6fbf82; --t-none: #67736d;
+  --gem-1: #9cc0ff; --gem-2: #dcb8ff; --gem-3: #ffada5; --gem-4: #ffcf86; --gem-5: #92e6ab;
   --high-shadow: none;
   --src-web: #4fc2b4; --src-inbox: #6cb8e6; --src-cweb: #e2b25c; --src-desk: #b39cf0;
   --honey: #efb168; --honey-soft: #3d2918; --honey-ink: #f2c77e; --honey-line: #8a5a20; --honey-pill-ink: #2a1a08;
   --frozen-surface: linear-gradient(135deg, rgba(28,42,58,.94) 0%, rgba(25,34,46,.97) 55%, rgba(28,42,58,.94) 100%);
   --frozen-border: rgba(105,148,184,.42); --frozen-ink: #8cb8dc; --frozen-badge: rgba(34,48,64,.85);
   --card-shadow: none;
-  --toast-bg: #eef4f0; --toast-ink: backup714;
+  --toast-bg: #eef4f0; --toast-ink: rgb(18 23 20);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -182,6 +185,8 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); 
 .schip.web { --src: var(--src-web); }
 .schip.inbox { --src: var(--src-inbox); }
 .schip.cweb { --src: var(--src-cweb); }
+.schip.gem { border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #a142f4, #ea4335, #f29900, #34a853) border-box; }
+.schip.gem > span { color: transparent; background: linear-gradient(90deg, var(--gem-1), var(--gem-2), var(--gem-3), var(--gem-4), var(--gem-5)) text; }
 /* 2026-12-24: one look per local Agent, same as the main panel and the Herdr sidebar. */
 .schip[data-agent] { --agent: #7b8794; --src: color-mix(in srgb, var(--agent) 62%, var(--text)); background: color-mix(in srgb, var(--agent) 13%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--agent) 42%, transparent); }

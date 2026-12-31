@@ -5,7 +5,7 @@ export function createWebFocusButton(focus, request, notify, className = "") {
   button.textContent = "跳到网页"; button.dataset.action = "web-focus";
   button.disabled = !focus.enabled;
   const choices = focus.enabled && focus.choices?.length > 1 ? focus.choices : null;
-  button.title = focus.reason || (choices ? `打开最相关的对话：${choices[0].label}` : "打开对应的 GPT/Claude 对话网页");
+  button.title = focus.reason || (choices ? `打开最相关的对话：${choices[0].label}` : "打开对应的 GPT/Claude/Gemini 对话网页");
   const jump = async target => {
     button.disabled = true; button.textContent = "跳转中…";
     try {

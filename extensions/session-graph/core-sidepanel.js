@@ -173,7 +173,7 @@ async function updateCount() {
 // ---------- source chips ----------
 const AGENT_NAME = { dsh: "DSH", agent: "Agent" };
 const SITE = {
-  gpt: ["web", "GPT 网页", "web"], claude: ["cweb", "Claude 网页", "star"], gemini: ["web", "Gemini 网页", "web"],
+  gpt: ["web", "GPT 网页", "web"], claude: ["cweb", "Claude 网页", "star"], gemini: ["gem", "Gemini 网页", "web"],
   aistudio: ["web", "AI Studio", "web"], grok: ["web", "Grok 网页", "web"], deepseek: ["web", "DeepSeek 网页", "web"],
   // Same rule as the main panel: a chat that is not on claude.ai (or another known site) counts as GPT.
   web: ["web", "GPT 网页", "web"],
@@ -214,7 +214,7 @@ function sourceChip(row) {
     chip.classList.add(cls);
     label = name; icon = glyph;
   } else return originChip(row.sourceKind);
-  chip.innerHTML = ICON[icon];
+  if (chip.classList.contains("gem")) chip.append(agentMark("gemini")); else chip.innerHTML = ICON[icon];
   chip.append(make("span", "", label));
   return chip;
 }
@@ -441,7 +441,7 @@ const setPending = (id, data) => node("pending", state.rows, id, needsMe(id, dat
 const DETAIL_KEYS = ["priority", "urgent", "sourceKind", "agent", "site", "origin"];
 function setWaiting(id, row) {
   const d = row.data;
-  if (!(d?.status === "waiting" && d.visible !== false && !d.user?.frozen)) { node("waiting", state.waiting, id, null); return; }
+  if (!(d?.status === "waiting" && d.visible !== false && !d.user?.frozen && !d.user?.deleted)) { node("waiting", state.waiting, id, null); return; }
   // Stream rows are bare nodes; keep the priority/source the last /sidebar read gave us.
   const prior = state.waiting.get(id)?.data ?? {};
   const details = Object.fromEntries(DETAIL_KEYS.filter(key => key in row || key in prior)
@@ -454,35 +454,51 @@ let enrichTimer = 0;
 function scheduleEnrich() {
   if (enrichTimer) return;
   enrichTimer = setTimeout(async () => {
+    const before = new Map(state.rows), priorWaiting = new Map(state.waiting);
+    let again = false;
     try {
       const { pending, waiting, info } = await client.request("/sidebar");
+      again = [[state.rows, before], [state.waiting, priorWaiting]].some(([table, prior]) =>
+        [...table].some(([id, entry]) => entry !== prior.get(id) && !("priority" in entry.data)));
       for (const row of pending) {
         const entry = state.rows.get(row.conversationId);
-        if (entry && !("priority" in entry.data)) setPending(row.conversationId, { ...entry.data, ...row });
+        if (entry && entry === before.get(row.conversationId) && !("priority" in entry.data))
+          setPending(row.conversationId, { ...entry.data, ...row, priority: row.priority ?? null });
       }
       for (const row of waiting) {
         const entry = state.waiting.get(row.id);
-        if (entry && !("priority" in entry.data)) setWaiting(row.id, row);
+        if (entry && entry === priorWaiting.get(row.id) && !("priority" in entry.data))
+          setWaiting(row.id, { ...row, priority: row.priority ?? null });
       }
       // Whatever the core did not list stays untinted instead of asking again on every change.
-      for (const table of [state.rows, state.waiting]) for (const entry of table.values()) if (!("priority" in entry.data)) entry.data.priority = null;
+      for (const table of [before, priorWaiting]) for (const entry of table.values()) if (!("priority" in entry.data)) entry.data.priority = null;
       showInfo(info);
     } catch { /* the outage bar already says so; the next snapshot fills it in */ }
-    finally { enrichTimer = 0; }
+    finally {
+      enrichTimer = 0;
+      if (again) scheduleEnrich();
+    }
   }, 4000);
 }
 // A reminder marker changed (came due / was cleared): re-read only the reminder rows of /sidebar.
-let reminderTimer = 0;
-function scheduleReminders() {
+let reminderTimer = 0, reminderGeneration = 0;
+function invalidateReminders() {
   clearTimeout(reminderTimer);
+  return ++reminderGeneration;
+}
+function scheduleReminders(delay = 300) {
+  const generation = invalidateReminders();
   reminderTimer = setTimeout(async () => {
     try {
       const { pending } = await client.request("/sidebar");
+      if (generation !== reminderGeneration) return;
       const rows = pending.filter(row => row.kind === "reminder"), ids = new Set(rows.map(row => row.conversationId));
       for (const [id, entry] of [...state.rows]) if (entry.data.kind === "reminder" && !ids.has(id)) setPending(id, null);
       for (const row of rows) setPending(row.conversationId, row);
-    } catch { /* the next snapshot fills it in */ }
-  }, 300);
+    } catch {
+      if (generation === reminderGeneration) scheduleReminders(Math.min(30000, Math.max(1000, delay * 2)));
+    }
+  }, delay);
 }
 const changed = (changes, area) => {
   if (area === "local" && Object.keys(changes).some(key => key.startsWith(OUTBOX_PREFIX))) void updateCount();
@@ -618,6 +634,7 @@ const stop = subscribeCore({
   async snapshot(signal) {
     await call("SG_CORE_MIGRATE");
     const { seq, pending, waiting, round, notices, info } = await client.request("/sidebar", { signal });
+    invalidateReminders();
     showInfo(info);
     void refreshPage();
     const pendingIds = new Set(pending.map(row => row.conversationId)), waitingIds = new Set(waiting.map(row => row.id));
@@ -654,9 +671,12 @@ const stop = subscribeCore({
     scheduleInfo();
     if (change.entity === "nodes") {
       setWaiting(change.id, change);
-      const pending = [...state.rows].find(([, entry]) => entry.data.nodeId === change.id);
-      if (pending) setPending(pending[0], change.data?.status === "completed" ? null
-        : { ...pending[1].data, title: change.data?.title || pending[1].data.title, frozen: change.data?.user?.frozen });
+      for (const [id, entry] of state.rows) {
+        if (entry.data.nodeId !== change.id) continue;
+        const removed = !change.data || change.data.user?.deleted || change.data.status === "completed";
+        setPending(id, removed ? null
+          : { ...entry.data, title: change.data.title || entry.data.title, frozen: change.data.user?.frozen });
+      }
     }
     if (change.entity === "meta" && change.id.startsWith("reply:")) {
       const id = change.id.slice(6), value = change.data?.value;
@@ -671,6 +691,7 @@ const stop = subscribeCore({
   connection(online) { state.online = online; outage(); },
 });
 window.addEventListener("pagehide", () => {
+  invalidateReminders();
   stop();
   chrome.storage.onChanged.removeListener(changed);
   chrome.tabs.onActivated.removeListener(schedulePage);

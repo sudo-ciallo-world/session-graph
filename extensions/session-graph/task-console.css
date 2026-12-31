@@ -34,13 +34,13 @@
 .task-console .tc-title > span { min-width: 0; overflow-wrap: anywhere; }
 .task-console .tc-title .pending-source-logo { align-self: flex-start; margin-top: 4px; }
 /* Web chats read like the FocusFlow overlay: white card, brand-coloured logo and stripe. */
-.task-console .tc-card:is([data-source-kind="gpt_web"], [data-source-kind="claude_web"]) {
+.task-console .tc-card:is([data-source-kind="gpt_web"], [data-source-kind="claude_web"], [data-source-kind="gemini_web"]) {
   --pending-mark: var(--pending-accent);
   background: var(--pending-base); color: var(--pending-ink);
   border-color: color-mix(in srgb, var(--pending-ink) 13%, var(--pending-base));
   box-shadow: inset 3px 0 var(--pending-accent);
 }
-.task-console .tc-card:is([data-source-kind="gpt_web"], [data-source-kind="claude_web"]) .tc-meta {
+.task-console .tc-card:is([data-source-kind="gpt_web"], [data-source-kind="claude_web"], [data-source-kind="gemini_web"]) .tc-meta {
   color: color-mix(in srgb, var(--pending-accent) 72%, var(--pending-ink));
 }
 .task-console .tc-pending summary { color: var(--pending-mark); }
