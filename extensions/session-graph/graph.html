@@ -14,8 +14,8 @@
     <link rel="stylesheet" href="daily-goals.css" />
     <link rel="stylesheet" href="graph-theme.css" />
     <link rel="stylesheet" href="graph-phase2.css" />
-    <link rel="stylesheet" href="graph-groups.css" />
     <link rel="stylesheet" href="graph-find.css" />
+    <link rel="stylesheet" href="more-panel.css" />
     <script type="module" src="daily-goals.js"></script>
   </head>
   <body>
@@ -122,6 +122,48 @@
         <circle cx="12" cy="12" r="8.5" />
         <path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5M12 16.5h.01" />
       </symbol>
+      <symbol id="icon-usage" viewBox="0 0 24 24">
+        <path d="M4 20h16M7 16.5v-5M12 16.5v-10M17 16.5v-7" />
+      </symbol>
+      <symbol id="icon-model" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2.5" />
+        <path d="M10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3" />
+      </symbol>
+      <symbol id="icon-rules" viewBox="0 0 24 24">
+        <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+        <circle cx="15" cy="7" r="2" />
+        <circle cx="9" cy="17" r="2" />
+      </symbol>
+      <symbol id="icon-history" viewBox="0 0 24 24">
+        <path d="M4 5v4h4" />
+        <path d="M4.6 9A8 8 0 1 1 4 12.8" />
+        <path d="M12 8v4.2l2.8 1.7" />
+      </symbol>
+      <symbol id="icon-rescue" viewBox="0 0 24 24">
+        <path d="m8 6-4 4 4 4" />
+        <path d="M4 10h10a5 5 0 0 1 0 10h-3" />
+      </symbol>
+      <symbol id="icon-sync" viewBox="0 0 24 24">
+        <path d="M7.5 18.5a4.5 4.5 0 0 1-.4-9 5.5 5.5 0 0 1 10.6 1.2 3.9 3.9 0 0 1-.7 7.8" />
+        <path d="M12 20v-7m-2.6 2.6L12 13l2.6 2.6" />
+      </symbol>
+      <symbol id="icon-external" viewBox="0 0 24 24">
+        <path d="M13 5h6v6M19 5l-8 8M17 14v4.5H5.5V7H10" />
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6" />
+        <path d="m19.5 19.5-4.2-4.2" />
+      </symbol>
+      <symbol id="icon-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3.8" />
+        <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18" />
+      </symbol>
+      <symbol id="icon-moon" viewBox="0 0 24 24">
+        <path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z" />
+      </symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24">
+        <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />
+      </symbol>
     </svg>
 
     <header class="topbar">
@@ -151,17 +193,38 @@
         </span>
         <details id="toolbar-more" class="toolbar-more">
           <summary class="toolbar-button">更多</summary>
-          <div id="toolbar-more-menu" class="toolbar-more-menu" role="group" aria-label="更多操作">
-            <select id="view-filter" class="example-picker" aria-label="视图过滤">
-              <option value="open">当前网页与活跃 Agent</option>
-              <option value="all">全部节点（含历史）</option>
-              <option value="archived">仅已归档（已验收）</option>
-            </select>
-            <button id="toggle-accepted" class="toolbar-button" type="button" aria-pressed="false">显示已验收/已完成</button>
-            <button id="settings-button" class="toolbar-button" type="button">
-              <svg><use href="#icon-settings"></use></svg>
-              模型与统计
-            </button>
+          <div id="toolbar-more-menu" class="toolbar-more-menu more-menu" role="group" aria-label="更多操作">
+            <div class="more-block">
+              <p id="more-scope-label" class="more-label">显示哪些任务</p>
+              <div class="more-seg more-scope" role="radiogroup" aria-labelledby="more-scope-label" aria-describedby="more-scope-hint">
+                <button type="button" role="radio" data-scope="open">在做的</button>
+                <button type="button" role="radio" data-scope="all">全部</button>
+              </div>
+              <p id="more-scope-hint" class="more-hint"></p>
+              <select id="view-filter" aria-label="视图过滤" hidden>
+                <option value="open">在做的</option>
+                <option value="all">全部</option>
+                <option value="archived">已完成</option>
+              </select>
+              <!-- 12-30：核心服务只给没做完的卡，这个开关和「已完成」范围都没东西可显示了，看完成的去「完成历史」。 -->
+              <button id="toggle-accepted" type="button" hidden>已完成的也留在树上</button>
+            </div>
+            <div class="more-block more-access" hidden></div>
+            <div class="more-block more-links">
+              <button id="settings-button" class="more-link" type="button"><svg><use href="#icon-usage"></use></svg>用量与模型</button>
+              <button id="history-button" class="more-link sg-recovery-toggle" type="button"><svg><use href="#icon-history"></use></svg>完成历史</button>
+              <button id="rescue-button" class="more-link" type="button"><svg><use href="#icon-rescue"></use></svg>找回误验收的任务</button>
+              <button id="rules-button" class="more-link" type="button"><svg><use href="#icon-rules"></use></svg>整理规则</button>
+              <button id="sync-button" class="more-link" type="button"><svg><use href="#icon-sync"></use></svg>同步与备份</button>
+            </div>
+            <div class="more-block more-row">
+              <p id="more-theme-label" class="more-label">外观</p>
+              <div class="more-seg more-theme" role="radiogroup" aria-labelledby="more-theme-label">
+                <button type="button" role="radio" data-theme-pick="system">随系统</button>
+                <button type="button" role="radio" data-theme-pick="light" aria-label="浅色" title="浅色"><svg><use href="#icon-sun"></use></svg></button>
+                <button type="button" role="radio" data-theme-pick="dark" aria-label="深色" title="深色"><svg><use href="#icon-moon"></use></svg></button>
+              </div>
+            </div>
           </div>
         </details>
       </div>
@@ -250,17 +313,33 @@
       </aside>
     </div>
 
-    <aside id="settings-drawer" class="settings-drawer" hidden>
-      <div class="drawer-heading">
-        <div>
-          <h2>AI 整理与 Capture 设置</h2>
-          <p>配置模型职责、优先级偏好、收件箱 备份和待确认修改。</p>
-        </div>
-        <button id="close-settings" class="icon-button" type="button" aria-label="关闭">×</button>
-      </div>
+    <aside id="settings-drawer" class="more-panel" role="dialog" aria-modal="true" aria-labelledby="more-title" hidden>
+      <div class="more-window">
+        <nav class="more-nav" aria-label="更多里的各页">
+          <p class="more-nav-head">AI</p>
+          <button type="button" data-more-tab="usage" data-subtitle="每天调用了多少次、花在哪一类活上"><svg><use href="#icon-usage"></use></svg><span>用量</span></button>
+          <button type="button" data-more-tab="models" data-subtitle="三类活各用哪个模型，改了下一次调用起生效"><svg><use href="#icon-model"></use></svg><span>模型</span></button>
+          <button type="button" data-more-tab="rules" data-subtitle="告诉 AI 什么更重要，排序时它会读"><svg><use href="#icon-rules"></use></svg><span>整理规则</span></button>
+          <p class="more-nav-head">任务</p>
+          <button type="button" data-more-tab="history" data-subtitle="找到做完的任务，一键放回树上"><svg><use href="#icon-history"></use></svg><span>完成历史</span></button>
+          <button type="button" data-more-tab="rescue" data-subtitle="旧版本关掉 Agent 时顺手验收掉的任务，在这里找回"><svg><use href="#icon-rescue"></use></svg><span>找回误验收</span></button>
+          <p class="more-nav-head">数据</p>
+          <button type="button" data-more-tab="sync" data-subtitle="换一台电脑也能看到同一棵树"><svg><use href="#icon-sync"></use></svg><span>同步与备份</span></button>
+          <a class="more-nav-foot" href="diagnostics.html" target="_blank" rel="noopener"><svg><use href="#icon-external"></use></svg><span>运行诊断</span></a>
+        </nav>
+        <div class="more-main">
+          <header class="more-head">
+            <div>
+              <h2 id="more-title">用量</h2>
+              <p id="more-subtitle"></p>
+            </div>
+            <button id="close-settings" class="icon-button" type="button" aria-label="关闭"><svg><use href="#icon-close"></use></svg></button>
+          </header>
+          <div class="more-body">
 
-      <a href="diagnostics.html" target="_blank" rel="noopener">运行诊断</a>
-      <section class="metrics-section">
+            <section data-more-page="usage" hidden>
+              <div id="daily-usage" class="daily-usage"><p class="usage-empty">读取中…</p></div>
+              <div class="more-legacy" hidden>
         <dl class="metrics-grid" hidden>
           <div><dt>连接中</dt><dd id="metric-active">0</dd></div>
           <div><dt>调用</dt><dd id="metric-calls">0</dd></div>
@@ -270,114 +349,28 @@
           <div><dt>失败</dt><dd id="metric-failures">0</dd></div>
         </dl>
         <div id="recent-calls" class="recent-calls" hidden></div>
-      
-        <h3 class="usage-heading">每天 AI 用量：快速 / 重整 / 细拆</h3>
-        <div id="daily-usage" class="daily-usage"><p class="usage-empty">读取中…</p></div>
-      </section>
+              </div>
+            </section>
 
-      <section class="settings-section">
-        <div class="settings-section-heading">
-          <div>
-            <h3>手动整理</h3>
-            <p>分别使用当前已保存的快速整理模型和 15 轮全局重整模型执行一次。</p>
-          </div>
-        </div>
-        <div class="manual-organize-grid">
-          <div class="manual-organize-item">
-            <button id="run-quick-organize" class="toolbar-button primary" type="button">快速整理一次</button>
-            <button id="retry-failed-content" class="toolbar-button" type="button">重试失败正文</button>
-            <p id="quick-organize-status" class="manual-organize-status idle">快速整理尚未开始</p>
-          </div>
-          <div class="manual-organize-item">
-            <button id="run-reorganization" class="toolbar-button" type="button">15 轮整理一次</button>
-            <p id="manual-reorganization-status" class="manual-organize-status idle">15 轮整理尚未开始</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="settings-section preference-section">
-        <div class="settings-section-heading">
-          <div>
-            <h3>优先级偏好文本</h3>
-            <p>AI 会读取它来评审当前打开会话中的全部 Task。</p>
-          </div>
-          <span id="priority-review-count" class="settings-badge">未评审</span>
-        </div>
-        <textarea id="priority-preferences" rows="12" spellcheck="false"></textarea>
-        <p class="settings-help">本地备份：<button id="priority-backup-path" type="button" style="overflow-wrap:anywhere;text-align:left">尚未导出</button></p>
-        <div class="settings-inline-actions">
-          <button id="export-priority-backup" class="toolbar-button" type="button">同步本地偏好文件</button>
-          <label class="toolbar-button">从文件恢复到编辑框<input id="import-priority-backup" type="file" accept=".md,.txt" hidden></label>
-        </div>
-        <p class="settings-help">统一保存到 notes\session-priority。实际修改时，旧版按被修改且备份的具体时间留档；相同内容不重复备份，不弹另存为。点击路径打开目录，再用“从文件恢复到编辑框”选择旧版，检查后保存。未连接后台时先保留在扩展本地。AI 建议只追加，不整段覆盖。</p>
-        <div class="settings-inline-actions">
-          <button id="save-priority-preferences" class="toolbar-button primary" type="button">保存偏好</button>
-          <span id="priority-preferences-status" class="settings-help"></span>
-        </div>
-      </section>
-
-      <section id="priority-diff-section" class="settings-section priority-diff-section" hidden>
-        <div class="settings-section-heading">
-          <div>
-            <h3>待确认的规则修改</h3>
-            <p id="priority-diff-summary"></p>
-          </div>
-          <span class="settings-badge pending">待确认</span>
-        </div>
-        <p id="priority-diff-reason" class="settings-help"></p>
-        <div id="priority-diff" class="priority-diff"></div>
-        <div class="settings-inline-actions">
-          <button id="apply-priority-diff" class="toolbar-button primary" type="button">确认并 Apply</button>
-          <button id="dismiss-priority-diff" class="toolbar-button" type="button">暂不采用</button>
-        </div>
-      </section>
-
-      <section class="settings-section capture-settings-section">
-        <div class="settings-section-heading">
-          <div>
-            <h3>收件箱采集</h3>
-            <p>收件箱 和未提交内容默认保存在扩展本地存储；Markdown 文件备份仅在已配置时尝试。</p>
-          </div>
-        </div>
-        <div class="settings-inline-actions">
-          <button id="choose-backup-directory" class="toolbar-button" type="button">保存时选择 Markdown 文件</button>
-          <span id="backup-directory-status" class="settings-help">保存时会弹出文件保存框</span>
-        </div>
-      </section>
-      <section class="settings-section">
-        <div class="settings-section-heading">
-          <div>
-            <h3>私有云同步</h3>
-            <p>仅通过 Tailscale 同步任务结构和 收件箱；不上传聊天正文、Evidence、附件或 Cookie。</p>
-          </div>
-        </div>
-        <label>
-          Session Graph 云端地址
-          <input id="cloud-sync-endpoint" type="url" autocomplete="off"
-            placeholder="http://100.x.x.x:8780" />
-        </label>
-        <label>
-          同步令牌
-          <input id="cloud-sync-token" type="password" autocomplete="new-password" />
-        </label>
-        <p id="cloud-sync-status" class="model-config-status">未启用</p>
-        <div class="settings-inline-actions">
-          <button id="cloud-sync-connect" class="toolbar-button primary" type="button">授权并连接</button>
-          <button id="cloud-sync-now" class="toolbar-button" type="button">立即同步</button>
-          <button id="cloud-sync-disable" class="toolbar-button danger-quiet" type="button">停用</button>
-        </div>
-      </section>
-      <section class="settings-section role-models-section">
-        <div class="settings-section-heading">
-          <div>
-            <h3>三个模型：快速 / 重整 / 细拆</h3>
-            <p>后台真正在用的就这三个，改了下一次调用起生效。「执行小步」和悬浮窗「细拆」是同一个。</p>
-          </div>
-        </div>
-        <div id="role-models" class="role-models"><p class="usage-empty">读取中…</p></div>
-      </section>
-      <details class="legacy-model-forms">
-        <summary>旧的自定义 API 设置（新后台已不用，留着备查）</summary>
+            <section data-more-page="models" hidden>
+              <div id="role-models" class="more-card role-models"><p class="usage-empty">读取中…</p></div>
+              <h3 class="more-h3">现在就整理一次</h3>
+              <div class="more-card">
+                <div class="more-item">
+                  <div><strong>快速整理</strong><p id="quick-organize-status" class="manual-organize-status idle">还没手动跑过</p></div>
+                  <button id="run-quick-organize" class="toolbar-button" type="button">整理一次</button>
+                </div>
+                <div class="more-item">
+                  <div><strong>重整理</strong><p id="manual-reorganization-status" class="manual-organize-status idle">还没手动跑过</p></div>
+                  <button id="run-reorganization" class="toolbar-button" type="button">重整一次</button>
+                </div>
+                <div class="more-item">
+                  <div><strong>失败的正文</strong><p>之前没读成功的回复，再读一遍</p></div>
+                  <button id="retry-failed-content" class="toolbar-button" type="button">重试</button>
+                </div>
+              </div>
+              <details class="more-fold legacy-model-forms">
+                <summary>旧的自定义 API 设置<small>新后台已不用，留着备查</small></summary>
       <form id="model-form" class="model-form">
         <label>
           模型来源
@@ -448,14 +441,8 @@
           <button class="toolbar-button primary" type="submit">保存并解析</button>
         </div>
       </form>
-      <section class="settings-section reorganization-section">
-        <div class="settings-section-heading">
-          <div>
-            <h3>周期全局重整</h3>
-            <p>每 15 个全局已完成 Assistant 回复，独立审视全部当前打开会话。</p>
-          </div>
-          <span id="reorganization-counter" class="settings-badge">0 / 15</span>
-        </div>
+              <section class="reorganization-section">
+                <div class="more-item"><div><strong>周期全局重整</strong><p>每 15 个完成的回复，独立审视一遍所有开着的会话</p></div><span id="reorganization-counter" class="settings-badge">0 / 15</span></div>
         <form id="reorganization-form" class="reorganization-form">
           <label>
             重整模型来源
@@ -513,28 +500,76 @@
             <button class="toolbar-button primary" type="submit">保存重整设置</button>
           </div>
         </form>
-      </section>
-      </details>
+              </section>
+              </details>
+            </section>
 
-      <section class="settings-section logic-section">
-        <div class="settings-section-heading">
-          <div>
-            <h3>整体整理逻辑</h3>
-            <p>快速整理负责增量整理和排序评审；重整理负责周期全局重整和全局简报；细拆负责执行小步；收件箱 只保存原文。具体模型见上面「三个模型」。</p>
+            <section data-more-page="rules" class="preference-section" hidden>
+              <section id="priority-diff-section" class="more-card priority-diff-section" hidden>
+                <div class="more-item">
+                  <div><strong>AI 建议改一处规则</strong><p id="priority-diff-summary"></p></div>
+                  <span class="settings-badge pending">等你确认</span>
+                </div>
+                <p id="priority-diff-reason" class="settings-help"></p>
+                <div id="priority-diff" class="priority-diff"></div>
+                <div class="settings-inline-actions">
+                  <button id="apply-priority-diff" class="toolbar-button primary" type="button">采用</button>
+                  <button id="dismiss-priority-diff" class="toolbar-button" type="button">先不用</button>
+                </div>
+              </section>
+              <div class="more-h3-row">
+                <h3 class="more-h3"><label for="priority-preferences">什么更重要，用自己的话写</label></h3>
+                <span id="priority-review-count" class="settings-badge">未评审</span>
+              </div>
+              <textarea id="priority-preferences" rows="12" spellcheck="false"></textarea>
+              <div class="settings-inline-actions">
+                <button id="save-priority-preferences" class="toolbar-button primary" type="button">保存，重新排序</button>
+                <label class="toolbar-button">从备份恢复<input id="import-priority-backup" type="file" accept=".md,.txt" hidden></label>
+                <button id="export-priority-backup" class="toolbar-button" type="button">导出备份</button>
+                <span id="priority-preferences-status" class="settings-help" role="status"></span>
+              </div>
+              <p class="settings-help">每次改动，旧版都会按时间留档。AI 只能追加建议，不会整段覆盖。备份在 <button id="priority-backup-path" class="more-path" type="button">尚未导出</button></p>
+              <h3 class="more-h3">AI 是怎么整理的</h3>
+              <dl class="more-card logic-list">
+                <div><dt>看哪些</dt><dd>所有开着的对话</dd></div>
+                <div><dt>新消息来了</dt><dd>快速整理：更新这一支任务，顺便重排优先级</dd></div>
+                <div><dt>每 15 个回复</dt><dd>重整理：把整棵树重新理一遍，写一份全局简报</dd></div>
+                <div><dt>点「拆解」时</dt><dd>细拆：把这一步拆成能马上动手的小步</dd></div>
+                <div><dt>改规则</dt><dd>AI 先列出改动，你点「采用」才生效</dd></div>
+              </dl>
+            </section>
+
+            <section data-more-page="history" hidden></section>
+            <section data-more-page="rescue" hidden></section>
+
+            <section data-more-page="sync" hidden>
+              <h3 class="more-h3">私有云同步</h3>
+              <div class="more-card more-form">
+                <p>走 Tailscale 内网，只同步任务结构和收件箱，不传聊天正文、附件和 Cookie。</p>
+                <label>地址<input id="cloud-sync-endpoint" type="url" autocomplete="off" placeholder="http://100.x.x.x:8780" /></label>
+                <label>令牌<input id="cloud-sync-token" type="password" autocomplete="new-password" /></label>
+                <div class="settings-inline-actions">
+                  <button id="cloud-sync-connect" class="toolbar-button primary" type="button">授权并连接</button>
+                  <button id="cloud-sync-now" class="toolbar-button" type="button">立即同步</button>
+                  <button id="cloud-sync-disable" class="toolbar-button danger-quiet" type="button">停用</button>
+                  <span id="cloud-sync-status" class="model-config-status" role="status">未启用</span>
+                </div>
+              </div>
+              <h3 class="more-h3">收件箱备份</h3>
+              <div class="more-card">
+                <div class="more-item">
+                  <div><strong>另存一份 Markdown</strong><p id="backup-directory-status">收件箱已自动保存在扩展里</p></div>
+                  <button id="choose-backup-directory" class="toolbar-button" type="button">选文件</button>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
-        <dl class="logic-list">
-          <div><dt>当前范围</dt><dd>全部当前打开会话</dd></div>
-          <div><dt>优先级显示</dt><dd>全局平铺 · 高 / 中 / 低三档</dd></div>
-          <div><dt>规则修改</dt><dd>问题 → 下一次更新生成 Diff → 手动 Apply</dd></div>
-          <div><dt>收件箱</dt><dd>保存原文，任务另行整理</dd></div>
-        </dl>
-      </section>
+      </div>
     </aside>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="graph.js"></script>
-    <script type="module" src="graph-groups-view.js"></script>
     <script type="module" src="graph-find.js"></script>
   </body>
 </html>

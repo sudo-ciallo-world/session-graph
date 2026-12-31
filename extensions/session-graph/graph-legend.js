@@ -35,7 +35,7 @@ export function installGraphLegend() {
       return card;
     });
   // Source chips are shown as real chips with their own text, exactly as on a card.
-  group("开着的来源", [["web", "GPT 网页"], ["claude", "Claude"], ["codex", "Codex"],
+  group("开着的来源", [["web", "GPT 网页"], ["web", "Claude 网页"], ["web", "Gemini 网页"], ["claude", "Claude Code"], ["codex", "Codex"],
     ["omp", "OMP"], ["pi", "Pi"]],
     (kind, text) => {
       const chip = document.createElement("span");

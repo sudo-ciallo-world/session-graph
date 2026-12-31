@@ -4,9 +4,9 @@ import { coreClient } from "./core-client.js";
 
 const client = coreClient();
 const ROLE_TEXT = {
-  quick: { title: "快速整理", what: "新消息进来时整理任务 + 排序评审" },
-  reorganization: { title: "重整理", what: "定期全局重整 + 全局简报" },
-  steps: { title: "细拆", what: "悬浮窗「细拆」+ 主面板/悬浮窗「执行小步」+ 状态总结（同一个模型）" },
+  quick: { title: "快速整理", what: "新消息进来时更新任务，顺便重排优先级" },
+  reorganization: { title: "重整理", what: "定期把整棵树理一遍，写一份全局简报" },
+  steps: { title: "细拆", what: "把一步拆成能马上动手的小步，也写状态总结" },
 };
 const EFFORT = { low: "低", medium: "中", high: "高", xhigh: "超高" };
 const el = (name, cls, text) => {
@@ -60,6 +60,7 @@ function roleCard(id, role, onSaved) {
   } else if (role.lastOk) {
     health.textContent = `最近一次成功：${when(role.lastOk)}`;
   } else {
+    health.classList.add("idle");
     health.textContent = "还没有调用记录";
   }
   select.addEventListener("change", async () => {

@@ -39,11 +39,9 @@ import { REORGANIZATION_REPLY_INTERVAL } from "./reorganization-safety.js";
 import { installFocusFlowHandoff } from "./focusflow-handoff.js";
 import { agentTaskStatusLabel } from "./herdr-source.js";
 import { nodeFocusTarget, sessionFocusTarget, taskBindingIndex } from "./agent-focus.js";
-import { nodeWebFocus, webFocusIndex } from "./web-focus.js";
-import { bindWebSourceChip } from "./web-focus-ui.js";
-import { pendingSource } from "./pending-source.js";
-import { sourceLogo } from "./pending-source-ui.js";
-import { agentKindOf, agentMark, agentName } from "./agent-mark.js";
+import { conversationWebFocus, nodeWebFocus, webFocusIndex } from "./web-focus.js";
+import { webSource } from "./web-source.js";
+import { agentSourceKind, createSourceRow, groupSources, originKind, sourceKindLabel } from "./source-row.js";
 import { sourceSyncLabel } from "./conversation-presence.js";
 import { inboxTaskNodes, inboxTaskIndex, inboxNodeState, inboxItemState, partitionInboxItems, currentTaskRows, hydrateInboxTasks } from "./inbox-task.js";
 import {
@@ -359,13 +357,9 @@ function agentFocusFor(nodeId) {
 
 function taskFacets(node) {
   const presentation = state.taskPresentation?.get(node.id);
-  // Same fallbacks as the card's 来源 row, so a filter never disagrees with the card.
-  const source = (presentation?.webSources || []).map(item => item.label);
-  const web = source.length ? null : webFocusFor(node.id);
-  if (web) source.push(web.target?.url?.includes("claude.ai") ? "Claude 网页" : "GPT 网页");
-  for (const item of presentation?.agents || []) source.push(agentKindOf(item.agent) ? agentName(item.agent) : "其它 Agent");
-  const jump = presentation?.agents?.length ? null : agentFocusFor(node.id);
-  if (jump?.enabled) source.push(agentKindOf(jump.agent) ? agentName(jump.agent) : "其它 Agent");
+  // Same lists as the card's 来源 row, so a filter never disagrees with the card.
+  const source = [...ownWebChats(node.id, presentation), ...ownAgents(node.id, presentation)]
+    .map(item => item.kind === "agent" ? "其它 Agent" : sourceKindLabel(item.kind));
   if (!source.length) source.push(presentation?.provenance === "收件箱" ? "Inbox" : presentation?.provenance || "无来源");
   return {
     status: [STATUS_FACETS[nodeStatusLabel(node)] || "没人在做"],
@@ -464,18 +458,10 @@ function applyStatusFilter(nodes) {
   return nodes.filter(node => keep.has(node.id));
 }
 
-// Source chips are the jump buttons: web chips open the chat (a list when
-// several chats feed the task), agent chips bring up the Herdr session.
-// 2026-11-20: where the card itself was made is a chip too (悬浮窗 like Inbox).
-const ORIGIN_CHIPS = {
-  "收件箱": ["inbox", "src-inbox", "Inbox", "从 Inbox（含手机极简待办）收进来的任务"],
-  "悬浮窗": ["desk", "src-desk", "悬浮窗", "在悬浮窗里新建的任务"],
-  "手动创建": ["manual", "src-manual", "手动", "在主面板手动新建的任务"],
-};
-const SUMMARY_ORDER = ["gpt_web", "claude_web", "agent:claude", "agent:codex", "agent:agy", "agent:omp", "agent", "inbox", "desk", "manual"];
+// The 来源 row: one chip per kind of source (source-row.js), counting the chats of the cards below too.
+// Chips are the jump buttons: a web chip opens the chat, an Agent chip brings up its Herdr session.
 
-// Every card's own sources (open chats, open agents, where it was made) rolled
-// up into each ancestor, deduped by id. Built once per presentation.
+// Every card's own open chats and origin, rolled up into each ancestor and deduped by id. Built once per presentation.
 let descendantSourceCache = { presentation: null, graph: null, map: new Map() };
 function descendantSources(nodeId) {
   const presentation = state.taskPresentation;
@@ -484,146 +470,73 @@ function descendantSources(nodeId) {
     for (const node of Object.values(state.graph?.nodes || {})) {
       if (isNodeHidden(node) || node.user?.accepted === true) continue;
       const row = presentation?.get(node.id);
-      const own = [];
-      for (const source of row?.webSources || [])
-        own.push([`web:${source.id}`, /claude/i.test(source.label || "") ? "claude_web" : "gpt_web"]);
-      for (const agent of row?.agents || []) own.push([`agent:${agent.id}`, SUMMARY_ORDER.includes(`agent:${agent.agent}`) ? `agent:${agent.agent}` : "agent"]);
-      const origin = ORIGIN_CHIPS[row?.provenance];
-      if (origin) own.push([`origin:${node.id}`, origin[0]]);
+      const own = [...(row?.webSources || []).map(source => ({ id: source.id, kind: source.kind })),
+        ...(row?.agents || []).map(agent => ({ id: agent.id, kind: agentSourceKind(agent.agent) }))];
+      const origin = originKind(row?.provenance);
+      if (origin) own.push({ id: `origin:${node.id}`, kind: origin });
       if (!own.length) continue;
       const seen = new Set([node.id]);
       let parent = nodeById(effectiveParentId(node));
       while (parent && !seen.has(parent.id)) {
         seen.add(parent.id);
         if (!map.has(parent.id)) map.set(parent.id, new Map());
-        for (const [id, kind] of own) map.get(parent.id).set(id, kind);
+        for (const item of own) map.get(parent.id).set(item.id, item);
         parent = nodeById(effectiveParentId(parent));
       }
     }
     descendantSourceCache = { presentation, graph: state.graph, map };
   }
-  return descendantSourceCache.map.get(nodeId) || null;
+  return [...(descendantSourceCache.map.get(nodeId)?.values() || [])];
 }
 
-// Chips for what lives below a card, minus what the card already shows itself.
-function belowSourceSummary(nodeId, presentation) {
-  const below = descendantSources(nodeId);
-  if (!below?.size) return [];
-  const shown = new Set([
-    ...(presentation?.webSources || []).map(source => `web:${source.id}`),
-    ...(presentation?.agents || []).map(agent => `agent:${agent.id}`),
-  ]);
-  const counts = new Map();
-  for (const [id, kind] of below) if (!shown.has(id)) counts.set(kind, (counts.get(kind) || 0) + 1);
-  return SUMMARY_ORDER.filter(kind => counts.has(kind)).map(kind => ({ kind, count: counts.get(kind) }));
+// The chats that feed this very card. Closed ones stay in the list: the jump exists to reopen them.
+function ownWebChats(nodeId, presentation) {
+  const focus = webFocusFor(nodeId);
+  const open = (presentation?.webSources || []).map(source => ({ id: source.id, kind: source.kind }));
+  const targets = focus?.choices || (!open.length && focus?.target ? [focus.target] : []);
+  const chats = new Map(targets.map(target => [target.conversationId,
+    { id: target.conversationId, kind: webSource(target.conversationId).kind, target }]));
+  for (const item of open) if (!chats.has(item.id)) chats.set(item.id, item);
+  if (!chats.size && focus) chats.set("", { id: "", kind: "gpt_web", reason: focus.reason });
+  return [...chats.values()];
+}
+function ownAgents(nodeId, presentation) {
+  const agents = (presentation?.agents || []).map(agent => ({ id: agent.id, kind: agentSourceKind(agent.agent), title: agent.label }));
+  if (agents.length) return agents;
+  const focus = agentFocusFor(nodeId);
+  return focus?.enabled ? [{ id: focus.target?.conversationId || "", kind: agentSourceKind(focus.agent), focus }] : [];
 }
 
-const SUMMARY_LABELS = {
-  gpt_web: ["GPT 网页", "个 GPT 网页会话"], claude_web: ["Claude 网页", "个 Claude 网页会话"],
-  agent: ["Agent", "个 Agent 会话"], inbox: ["Inbox", "个从 Inbox 来的任务"],
-  desk: ["悬浮窗", "个在悬浮窗新建的任务"], manual: ["手动", "个手动新建的任务"],
+const describeSource = item => {
+  if (!item.kind.startsWith("agent")) {
+    const focus = item.target ? { enabled: true, target: item.target } : item.id ? conversationWebFocus(state.graph, item.id, state.conversations) : null;
+    const url = focus?.enabled ? focus.target.url : item.id ? webSource(item.id).url : "";
+    return { title: String(state.conversations?.[item.id]?.title || "").trim(), url, enabled: Boolean(url),
+      reason: item.reason || focus?.reason, fallback: `${sourceKindLabel(item.kind)}对话` };
+  }
+  const session = state.graph?.agentSessions?.[item.id];
+  const focus = session ? sessionFocusTarget(session) : item.focus;
+  return { title: String(item.title || session?.title || "").trim(), enabled: true, focus,
+    url: `${chrome.runtime.getURL("agent-session.html")}?conversation=${encodeURIComponent(item.id)}`, fallback: `${sourceKindLabel(item.kind)} 会话` };
 };
-function createSummaryChip({ kind, count }) {
-  const chip = createElement("span", "source-chip source-sum");
-  const local = kind.startsWith("agent:") ? kind.slice(6) : "";
-  const [label, unit] = local ? [agentName(local), `个 ${agentName(local)} 会话`] : SUMMARY_LABELS[kind];
-  chip.title = `下面有 ${count} ${unit}`;
-  if (kind === "gpt_web" || kind === "claude_web") {
-    chip.dataset.source = "web";
-    const brand = pendingSource({ sourceKind: kind });
-    chip.dataset.brand = kind;
-    chip.style.setProperty("--brand", brand.color);
-    const logo = sourceLogo(brand);
-    const mark = logo ? createElement("span", "source-chip-icon") : icon("src-web", "source-chip-icon");
-    if (logo) mark.append(logo);
-    chip.append(mark);
-  } else if (local) {
-    chip.dataset.source = "agent";
-    chip.dataset.agent = local;
-    chip.append(agentIcon(local));
-  } else {
-    chip.dataset.source = kind;
-    chip.append(icon(kind === "agent" ? "src-agent" : ORIGIN_CHIPS[{ inbox: "收件箱", desk: "悬浮窗", manual: "手动创建" }[kind]][1], "source-chip-icon"));
-  }
-  chip.append(document.createTextNode(label), createElement("b", "source-sum-count", String(count)));
-  return chip;
+async function openSource(item) {
+  const { url, enabled, reason, focus } = describeSource(item);
+  if (!enabled) return showToast(reason || "旧记录没有对话网页地址，请打开原对话同步后重试", true);
+  try {
+    if (!item.kind.startsWith("agent")) {
+      const result = await request("SG_FF_WEB_FOCUS", { conversationId: item.id, url });
+      showToast(result.message || "已跳到对应网页");
+    } else if (focus?.enabled) {
+      const result = await request("SG_FF_AGENT_FOCUS", focus.target);
+      showToast(result.message || "已跳到 Herdr 对应会话");
+    } else window.open(url, "_blank"); // its window is gone: show the saved record instead
+  } catch (error) { showToast(error.message || "跳转失败", true); }
 }
-
-function agentIcon(kind) {
-  const mark = createElement("span", "source-chip-icon");
-  mark.append(agentMark(kind));
-  return mark;
-}
-
-function createSourceRow(webSources = [], agents = [], webFocus = null, agentFocus = null, provenance = "", below = []) {
-  if (!webSources.length && webFocus) {
-    const label = webFocus.target?.url?.includes("claude.ai") ? "Claude 网页" : "GPT 网页";
-    webSources = [{ id: webFocus.target?.conversationId || "", url: webFocus.target?.url || "", label }];
-  }
-  if (!agents.length && agentFocus?.enabled)
-    agents = [{ id: agentFocus.target?.conversationId || "", agent: agentFocus.agent || "", label: "", title: "Agent 会话" }];
-  const origin = ORIGIN_CHIPS[provenance];
-  if (!webSources.length && !agents.length && !origin && !below.length) return null;
-  const row = createElement("span", "node-source");
-  if (origin) {
-    const chip = createElement("span", "source-chip");
-    chip.dataset.source = origin[0];
-    chip.title = origin[3];
-    chip.append(icon(origin[1], "source-chip-icon"), document.createTextNode(origin[2]));
-    row.append(chip);
-  }
-  const several = webFocus?.choices?.length > 1;
-  for (const source of several ? webSources.slice(0, 1) : webSources) {
-    const chip = createElement("a", "source-chip");
-    chip.dataset.source = "web";
-    if (source.url) chip.href = source.url;
-    // Same white chip + brand logo as the FocusFlow overlay's source rows.
-    const brand = pendingSource({ conversationId: source.id || webFocus?.target?.conversationId || "",
-      sourceKind: /claude/i.test(source.label || "") ? "claude_web" : "gpt_web" });
-    chip.dataset.brand = brand.sourceKind;
-    chip.style.setProperty("--brand", brand.color);
-    const logo = sourceLogo(brand);
-    const mark = logo ? createElement("span", "source-chip-icon") : icon("src-web", "source-chip-icon");
-    if (logo) mark.append(logo);
-    chip.append(mark,
-      document.createTextNode(several ? `${source.label || "GPT 网页"} · ${webFocus.choices.length}` : source.label || "GPT 网页"));
-    const own = !several && source.id && source.url ? { enabled: true, target: { conversationId: source.id, url: source.url } } : webFocus;
-    row.append(bindWebSourceChip(chip, own, request, showToast, async () => {
-      try { await request("SG_OPEN_EVIDENCE", { conversationId: source.id }); }
-      catch { showToast("网页已关闭，请刷新来源状态", true); }
-    }));
-  }
-  for (const agent of agents) {
-    const chip = createElement("a", "source-chip");
-    const kind = agentKindOf(agent.agent);
-    chip.dataset.source = "agent";
-    chip.dataset.agent = kind || "agent";
-    chip.href = chrome.runtime.getURL("agent-session.html") + "?conversation=" + encodeURIComponent(agent.id);
-    chip.target = "_blank";
-    const session = state.graph?.agentSessions?.[agent.id];
-    const focus = session ? sessionFocusTarget(session) : agentFocus;
-    chip.title = `${agent.label ? `${agent.label}\n` : ""}${focus?.enabled ? "点一下跳到这个会话" : focus?.reason || agent.title}`;
-    // The Agent's name is the label; the session title only tells two sessions of the same Agent apart.
-    const twins = agents.filter(other => other.agent === agent.agent).length > 1 && agent.label;
-    chip.append(agentIcon(kind), document.createTextNode(twins ? `${agentName(kind)} · ${agent.label.slice(0, 10)}${agent.label.length > 10 ? "…" : ""}` : agentName(kind)));
-    chip.addEventListener("click", async event => {
-      event.stopPropagation();
-      if (!focus?.enabled) return;
-      event.preventDefault();
-      try {
-        const result = await request("SG_FF_AGENT_FOCUS", focus.target);
-        showToast(result.message || "已跳到 Herdr 对应会话");
-      } catch (error) { showToast(error.message, true); }
-    });
-    row.append(chip);
-  }
-  if (below.length) {
-    const group = createElement("span", "source-sum-group");
-    group.title = "下面各级卡片的来源";
-    group.append(...below.map(createSummaryChip));
-    row.append(group);
-  }
-  return row;
+function sourceRowFor(nodeId, presentation, withBelow) {
+  const groups = groupSources({ provenance: presentation?.provenance,
+    own: [...ownWebChats(nodeId, presentation), ...ownAgents(nodeId, presentation)],
+    below: withBelow ? descendantSources(nodeId) : [] });
+  return createSourceRow(groups, { icon, describe: describeSource, open: openSource });
 }
 
 function icon(type, className = "") {
@@ -1012,9 +925,14 @@ async function loadQuickInboxDraft() {
 
 const releaseHistoryView = () => {};
 import { liveGraph } from "./live-graph.js";
+import { installCaptureAccess, installMoreMenu, installMorePanel } from "./more-panel.js";
 import { installAcceptanceUI } from "./acceptance-ui.js";
+const moreMenu = installMoreMenu({ menu: elements.toolbarMoreMenu, viewFilter: elements.viewFilter });
+installCaptureAccess({ menu: elements.toolbarMoreMenu, permissions: globalThis.chrome?.permissions });
+const morePanel = installMorePanel({ drawer: elements.settingsDrawer, closeButton: elements.closeSettings,
+  title: document.querySelector("#more-title"), subtitle: document.querySelector("#more-subtitle") });
 const acceptance = installAcceptanceUI({
-  state, anchor: elements.toolbarMoreMenu, request,
+  state, request,
   render: () => render(), notify: showToast, undoStack,
   isLive: nodeId => openIds().has(nodeId),
   ensureFullGraph: async () => {
@@ -1032,9 +950,19 @@ const acceptance = installAcceptanceUI({
     renderGraph(); selectNode(nodeId);
   }
 });
+import { installHistoryView } from "./history-view.js";
+installHistoryView({
+  host: morePanel.host("history", document.querySelector("#history-button")), notify: showToast,
+  selectedId: () => state.selectedNodeId || null,
+  onRestored: async nodeId => {
+    for (let wait = 0; wait < 20 && !state.graph?.nodes?.[nodeId]; wait++) await new Promise(done => setTimeout(done, 150));
+    if (!state.graph?.nodes?.[nodeId]) { state.viewFilter = "all"; elements.viewFilter.value = "all"; await loadState(true); }
+    if (state.graph?.nodes?.[nodeId]) window.dispatchEvent(new CustomEvent("sg-find-reveal", { detail: { nodeId } }));
+  }
+});
 import { installClosureRecoveryUI } from "./closure-recovery-ui.js";
 installClosureRecoveryUI({
-  anchor: elements.toolbarMoreMenu, request, notify: showToast, reload: () => loadState()
+  host: morePanel.host("rescue", document.querySelector("#rescue-button")), request, notify: showToast, reload: () => loadState()
 });
 let reloadAfterDrag = false;
 let stateLoadGeneration = 0;
@@ -1632,7 +1560,7 @@ function createMindNode(node, childCount) {
   details.append(createElement("summary", "", "详情"));
   for (const event of ["click", "pointerdown", "dblclick", "keydown"])
     details.addEventListener(event, e => e.stopPropagation());
-  if (presentation?.provenance && !ORIGIN_CHIPS[presentation.provenance]) details.append(createElement("p", "node-provenance", `出处：${presentation.provenance}`));
+  if (presentation?.provenance && !originKind(presentation.provenance)) details.append(createElement("p", "node-provenance", `出处：${presentation.provenance}`));
 
   if (state.editingNodeId === node.id && !quickEditor.owns(node.id)) {
     article.classList.add("selected", "editing");
@@ -1698,10 +1626,7 @@ function createMindNode(node, childCount) {
     }
     if (meta.childElementCount) article.append(meta);
   }
-  const sourceRow = createSourceRow(presentation?.webSources, presentation?.agents,
-    webFocusFor(node.id), agentFocusFor(node.id),
-    presentation?.provenance,
-    ["Task", "Project"].includes(type) ? belowSourceSummary(node.id, presentation) : []);
+  const sourceRow = sourceRowFor(node.id, presentation, ["Task", "Project"].includes(type));
   // 11-20: source chips (and a waiting card's reminder time) sit at the card's bottom,
   // not squeezed under the title. The foot is appended last, after the details.
   const foot = createElement("div", "node-foot");
@@ -2240,8 +2165,7 @@ function renderGraph() {
   if (document.activeElement?.matches(".execution-prompt-editor textarea")) return;
   const archived = state.viewFilter === "archived";
   elements.toggleAccepted.disabled = archived;
-  elements.toggleAccepted.textContent = archived || state.showAccepted ? "隐藏已验收/已完成" : "显示已验收/已完成";
-  elements.toggleAccepted.setAttribute("aria-pressed", String(archived || state.showAccepted));
+  elements.toggleAccepted.setAttribute("aria-checked", String(archived || state.showAccepted));
   const signature = graphRebuildSignature();
   if (signature === lastGraphVisualSignature) {
     syncSelectionClasses();
@@ -3419,7 +3343,7 @@ function renderManualOrganizeStatus() {
     setManualOrganizeStatus(
       elements.quickOrganizeStatus,
       "idle",
-      "快速整理尚未开始"
+      "还没整理过"
     );
   }
 
@@ -3428,7 +3352,7 @@ function renderManualOrganizeStatus() {
     setManualOrganizeStatus(
       elements.manualReorganizationStatus,
       "running",
-      `15 轮整理中${reorganization.batchCount ? ` · 第 ${reorganization.currentBatch || 0}/${reorganization.batchCount} 批` : ""} · ${formatCapturedAt(reorganization.startedAt)} 开始`
+      `重整理中${reorganization.batchCount ? ` · 第 ${reorganization.currentBatch || 0}/${reorganization.batchCount} 批` : ""} · ${formatCapturedAt(reorganization.startedAt)} 开始`
     );
   } else if (reorganization.status === "blocked") {
     setManualOrganizeStatus(elements.manualReorganizationStatus, "error",
@@ -3448,7 +3372,7 @@ function renderManualOrganizeStatus() {
     setManualOrganizeStatus(
       elements.manualReorganizationStatus,
       "error",
-      `15 轮整理已停止${batch}${retry} · ${error}`,
+      `重整理已停止${batch}${retry} · ${error}`,
       error
     );
   } else if (reorganization.historyPending) {
@@ -3461,14 +3385,14 @@ function renderManualOrganizeStatus() {
     setManualOrganizeStatus(
       elements.manualReorganizationStatus,
       "complete",
-      `15 轮整理已完成 · ${formatCapturedAt(reorganization.lastRunAt)}` +
+      `重整理已完成 · ${formatCapturedAt(reorganization.lastRunAt)}` +
         (reorganization.movedNodeIds ? ` · 移动 ${reorganization.movedNodeIds.length} 张卡片` : "")
     );
   } else {
     setManualOrganizeStatus(
       elements.manualReorganizationStatus,
       "idle",
-      "15 轮整理尚未开始"
+      "还没重整过"
     );
   }
 }
@@ -4751,16 +4675,16 @@ function renderPreferenceDiff() {
 function renderBackupDirectoryStatus() {
   if (!supportsDirectoryBackup()) {
     elements.chooseBackupDirectory.disabled = true;
-    elements.chooseBackupDirectory.textContent = "Markdown 备份不可用";
-    elements.backupDirectoryStatus.textContent = "收件箱 自动保存到扩展本地存储";
+    elements.chooseBackupDirectory.textContent = "这个浏览器不支持";
+    elements.backupDirectoryStatus.textContent = "收件箱已自动保存在扩展里";
     return;
   }
   elements.chooseBackupDirectory.disabled = false;
-  elements.chooseBackupDirectory.textContent = "选择 Markdown 备份目录";
+  elements.chooseBackupDirectory.textContent = "选目录";
   elements.backupDirectoryStatus.textContent =
     state.backupDirectory && !isDownloadBackup(state.backupDirectory)
       ? `已选择：${state.backupDirectory.name}`
-      : "尚未选择";
+      : "收件箱已自动保存在扩展里；选个目录，就再存一份文件";
 }
 
 function renderPrioritySettings() {
@@ -4957,7 +4881,7 @@ function applyModelPreset() {
   }
 }
 
-async function openSettings() {
+async function loadSettings() {
   state.modelSettings = await semanticAdapter.getSettings();
   try {
     state.backupDirectory = await getBackupDirectory();
@@ -4968,15 +4892,6 @@ async function openSettings() {
   renderReorganizationForm();
   renderPrioritySettings();
   renderMetrics();
-  void renderDailyUsage(document.querySelector("#daily-usage"));
-  void renderRoleModels(document.querySelector("#role-models"));
-  elements.settingsDrawer.hidden = false;
-  elements.closeSettings.focus();
-}
-
-function closeSettings() {
-  elements.settingsButton.focus();
-  elements.settingsDrawer.hidden = true;
 }
 
 function modelSettingsFromForm() {
@@ -5114,17 +5029,17 @@ async function runQuickOrganizeNow() {
     showToast(error.message, true);
   } finally {
     elements.runQuickOrganize.disabled = false;
-    elements.runQuickOrganize.textContent = "快速整理一次";
+    elements.runQuickOrganize.textContent = "整理一次";
   }
 }
 
 async function runReorganizationNow() {
   elements.runReorganization.disabled = true;
-  elements.runReorganization.textContent = "15 轮整理中…";
+  elements.runReorganization.textContent = "重整中…";
   setManualOrganizeStatus(
     elements.manualReorganizationStatus,
     "running",
-    "15 轮整理正在启动"
+    "正在启动"
   );
   try {
     const result = await request("SG_RUN_REORGANIZATION", { force: true });
@@ -5155,13 +5070,13 @@ async function runReorganizationNow() {
     setManualOrganizeStatus(
       elements.manualReorganizationStatus,
       "error",
-      `15 轮整理已停止 · ${error.message}`,
+      `重整理已停止 · ${error.message}`,
       error.message
     );
     showToast(error.message, true);
   } finally {
     elements.runReorganization.disabled = false;
-    elements.runReorganization.textContent = "15 轮整理一次";
+    elements.runReorganization.textContent = "重整一次";
   }
 }
 
@@ -5265,9 +5180,12 @@ async function rebuildRelations() {
 elements.zoomOut.addEventListener("click", () => setZoom(state.scale - 0.1));
 elements.zoomIn.addEventListener("click", () => setZoom(state.scale + 0.1));
 elements.fitGraph.addEventListener("click", fitGraph);
-elements.settingsButton.addEventListener("click", () => {
-  openSettings().catch((error) => showToast(error.message, true));
-});
+morePanel.onOpen(() => { loadSettings().catch((error) => showToast(error.message, true)); });
+morePanel.host("usage", elements.settingsButton).onShow(() => { void renderDailyUsage(document.querySelector("#daily-usage")); });
+morePanel.host("models").onShow(() => { void renderRoleModels(document.querySelector("#role-models")); });
+morePanel.host("rules", document.querySelector("#rules-button"));
+morePanel.host("sync", document.querySelector("#sync-button"));
+elements.toolbarMore.addEventListener("toggle", () => { if (elements.toolbarMore.open) moreMenu.sync(); });
 elements.viewFilter.addEventListener("change", () => {
   state.viewFilter = elements.viewFilter.value || "all";
   state.peekNodeId = null;
@@ -5283,7 +5201,6 @@ elements.toggleAccepted.addEventListener("click", () => {
   renderGraph();
 });
 
-elements.closeSettings.addEventListener("click", closeSettings);
 // The review rail stays out of the way until asked for; its button carries the number waiting for a decision.
 const reviewRail = document.querySelector("#review-rail"), reviewToggle = document.querySelector("#review-toggle");
 reviewToggle.addEventListener("click", () => {
@@ -5637,7 +5554,7 @@ for (const id of ["agent-sessions-button"]) {
   if (button) elements.toolbarMoreMenu.append(button);
 }
 elements.toolbarMoreMenu.addEventListener("click", event => {
-  if (event.target.closest("button")) elements.toolbarMore.open = false;
+  if (event.target.closest(".more-link")) elements.toolbarMore.open = false;
 });
 document.addEventListener("pointerdown", event => {
   if (elements.toolbarMore.open && !elements.toolbarMore.contains(event.target)) elements.toolbarMore.open = false;

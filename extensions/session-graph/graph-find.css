@@ -35,7 +35,6 @@
 .sg-find-badge[data-status="completed"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
 /* 命中高亮，其余变淡 */
-body.sg-finding .gv-root :is(.gv-task, .gv-card:not(.gv-empty), .gv-foldbar, .gv-done-list li):not(.sg-find-hit),
 body.sg-finding .mind-node[data-node-id]:not(.sg-find-hit) { opacity: 0.32; }
 .sg-find-hit { outline: 2px solid var(--amber); outline-offset: 2px; }
 .sg-find-current { outline: 3px solid var(--accent); outline-offset: 2px; opacity: 1 !important; }

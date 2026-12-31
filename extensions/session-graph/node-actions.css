@@ -65,5 +65,5 @@ button[data-action="web-focus"]:disabled { opacity: .45; cursor: not-allowed; }
   border: 0; border-radius: 6px; padding: 6px 8px; background: transparent; color: inherit;
   text-align: left; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.web-focus-menu > button:hover, .web-focus-menu > button:focus-visible { background: var(--node-soft, #f1ede6); }
+.web-focus-menu > button:hover, .web-focus-menu > button:focus-visible { background: var(--accent-soft, #e4f2ea); color: var(--accent-ink, #17513b); }
 .web-focus-menu[hidden] { display: none; }

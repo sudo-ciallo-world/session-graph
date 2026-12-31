@@ -1,5 +1,5 @@
 // 2026-12-23: 整个页面只留这一个搜索框。
-// 默认只搜当前视图里的任务：任务树视图 = 当前筛选下整棵树（含折叠起来没画出来的），节点组视图 = 页面上的条目。
+// 默认只搜当前筛选下的整棵任务树（含折叠起来没画出来的）。
 // 勾上「也搜已完成和不活跃的」后，再去核心库搜全部卡（对话关掉的、休眠的、已验收的），已验收的可以在结果里拉回。
 // 边打字边列出命中，点一条或回车就展开它的上级、选中并居中；回车/Shift+回车跳下一个/上一个，Esc 清空，按 / 聚焦。
 import { coreClient } from "./core-client.js";
@@ -16,12 +16,8 @@ const el = (name, cls, text) => {
   return node;
 };
 
-// hits：节点组视图里是 DOM 元素；任务树视图里是 {id, title}。
+// hits：{id, title, type}
 let input, count, panel, body, allToggle, hits = [], index = -1, observer = null, timer = 0, allTimer = 0, entered = false, allRequest = 0;
-
-function view() {
-  return document.body.dataset.mainView === "tree" ? "tree" : "groups";
-}
 
 function terms() {
   return input.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -62,18 +58,11 @@ function search({ keepIndex = false } = {}) {
     return;
   }
   document.body.classList.add("sg-finding");
-  if (view() === "tree") {
-    const scope = typeof window.sgFindScope === "function" ? window.sgFindScope() : [];
-    // 任务在前，问题/结论/下一步在后。
-    const level = hit => ["Task", "Project"].includes(hit.type) ? 0 : 1;
-    hits = scope.filter(node => matches(node.title, words)).sort((a, b) => level(a) - level(b));
-    for (const hit of hits) treeNode(hit.id)?.classList.add("sg-find-hit");
-  } else {
-    const root = document.querySelector(".gv-root");
-    const nodes = root ? root.querySelectorAll(".gv-task, .gv-card:not(.gv-empty), .gv-foldbar, .gv-done-list li") : [];
-    hits = [...nodes].filter(node => matches(node.textContent, words));
-    for (const node of hits) node.classList.add("sg-find-hit");
-  }
+  const scope = typeof window.sgFindScope === "function" ? window.sgFindScope() : [];
+  // 任务在前，问题/结论/下一步在后。
+  const level = hit => ["Task", "Project"].includes(hit.type) ? 0 : 1;
+  hits = scope.filter(node => matches(node.title, words)).sort((a, b) => level(a) - level(b));
+  for (const hit of hits) treeNode(hit.id)?.classList.add("sg-find-hit");
   const kept = keepIndex && previous != null ? hits.findIndex(hit => keyOf(hit) === previous) : -1;
   index = kept >= 0 ? kept : (hits.length ? 0 : -1);
   if (hits.length) paint(false); else count.textContent = "0";
@@ -85,7 +74,7 @@ function showResults(fresh = true) {
   // 视图重画时只换「当前视图」这一段，核心库的结果留着不闪。
   const section = body.querySelector(".sg-find-here") || el("div", "sg-find-here");
   section.replaceChildren();
-  if (view() === "tree" && hits.length) {
+  if (hits.length) {
     const list = el("ul", "sg-find-list");
     hits.slice(0, LIST_LIMIT).forEach((hit, i) => {
       const row = el("li", "sg-find-row is-jumpable");
@@ -106,13 +95,8 @@ function paint(jump = true) {
   const hit = hits[index];
   count.textContent = hits.length ? `${index + 1}/${hits.length}` : "";
   if (!hit) return;
-  if (view() === "tree") {
-    if (jump) window.dispatchEvent(new CustomEvent("sg-find-reveal", { detail: { nodeId: hit.id, keepFilter: true } }));
-    treeNode(hit.id)?.classList.add("sg-find-current");
-  } else {
-    hit.classList.add("sg-find-current");
-    if (jump) hit.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
-  }
+  if (jump) window.dispatchEvent(new CustomEvent("sg-find-reveal", { detail: { nodeId: hit.id, keepFilter: true } }));
+  treeNode(hit.id)?.classList.add("sg-find-current");
 }
 
 function step(delta) {
@@ -173,9 +157,8 @@ function restoreButton(card, row) {
   return button;
 }
 
-// 全部卡里的结果：切到任务树，展开上级并选中居中；当前筛选看不到时退到「全部」只开这一枝。
+// 全部卡里的结果：展开上级并选中居中；当前筛选看不到时退到「全部」只开这一枝。
 function jumpTo(card, row) {
-  if (view() !== "tree") document.querySelector('.gv-switch [data-view="tree"]')?.click();
   const detail = { nodeId: card.id, completed: card.status === "completed" };
   window.dispatchEvent(new CustomEvent("sg-find-reveal", { detail }));
   if (detail.result === "ok") { panel.hidden = true; return; }
@@ -193,9 +176,7 @@ function watch(on) {
     clearTimeout(timer);
     timer = setTimeout(() => search({ keepIndex: true }), 200);
   });
-  for (const root of [document.querySelector(".gv-root"), document.querySelector("#graph-layer")]) {
-    if (root) observer.observe(root, { childList: true, subtree: true });
-  }
+  observer.observe(document.querySelector("#graph-layer"), { childList: true, subtree: true });
 }
 
 function install() {
@@ -223,8 +204,7 @@ function install() {
     input.focus();
   });
   box.append(input, count, panel);
-  const toggle = actions.querySelector(".gv-switch");
-  toggle ? toggle.after(box) : actions.prepend(box);
+  actions.prepend(box);
 
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => search(), 150); });
   input.addEventListener("focus", () => { panel.hidden = false; });
@@ -259,9 +239,6 @@ function install() {
   document.addEventListener("pointerdown", event => {
     if (!panel.hidden && !event.target.closest?.(".sg-find")) panel.hidden = true;
   }, true);
-  // 切换节点组/任务树后，按新视图重新找。
-  new MutationObserver(() => { if (terms().length) search(); })
-    .observe(document.body, { attributes: true, attributeFilter: ["data-main-view"] });
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });

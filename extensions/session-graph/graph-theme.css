@@ -509,6 +509,15 @@ body { grid-template-rows: 54px minmax(0, 1fr); }
 .source-chip.source-sum[data-agent] { --src: color-mix(in srgb, var(--agent-color) 62%, #14201a); border-style: dashed; background: transparent; }
 .source-chip.source-sum[data-agent="agy"] { --src: #2c3a4b; border-color: #a142f4; }
 
+/* Gemini chats: the rainbow the unified entry uses for Gemini, on the border and the letters. */
+.source-chip.source-chip[data-brand="gemini_web"][data-source] {
+  --rainbow: linear-gradient(90deg, #1d58c0, #7a2bcb, #b72a20, #8f5200, #19692f); --src: #7a3cc4;
+  padding: 1px 6px 1px 5px; border: 1px solid transparent; box-shadow: none; color: transparent;
+  background: var(--rainbow) text, linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(90deg, #4285f4, #a142f4, #ea4335, #f29900, #34a853) border-box;
+}
+.source-chip.source-chip.source-sum[data-brand="gemini_web"][data-source] { border: 1px dashed #a142f4; background: var(--rainbow) text; }
+
 /* Every button answers the pointer: a tint and a small lift on hover, a press on click. */
 .mind-node button, .mind-node a.source-chip, .sibling-pill { cursor: pointer; }
 .mind-node a.source-chip { transition: transform 130ms ease-out, box-shadow 130ms ease-out, filter 130ms ease-out; }
@@ -542,6 +551,8 @@ body { grid-template-rows: 54px minmax(0, 1fr); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .source-chip[data-agent] { --src: color-mix(in srgb, var(--agent-color) 70%, #fff); }
   :root:not([data-theme="light"]) .source-chip[data-agent="agy"] { --src: #e6ecf2; }
+  :root:not([data-theme="light"]) .source-chip[data-brand="gemini_web"][data-source] {
+    --rainbow: linear-gradient(90deg, #9cc0ff, #dcb8ff, #ffada5, #ffcf86, #92e6ab); --src: #d0a5ff; }
   :root:not([data-theme="light"]) :is(.lane-head[data-lane="ask"] b, .node-ask) { color: #f0b65a; }
 }
 @media (prefers-reduced-motion: reduce) {
