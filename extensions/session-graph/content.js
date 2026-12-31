@@ -1,8 +1,9 @@
 (() => {
-  const CONTENT_RUNTIME_VERSION = 15;
-  const adapter = location.hostname === "claude.ai" ? globalThis.__sessionGraphPageAdapter : null;
-  // A late/reinjected Claude adapter must never inherit a ChatGPT-only runtime.
-  if (location.hostname === "claude.ai" && !adapter) return;
+  const CONTENT_RUNTIME_VERSION = 16;
+  const ADAPTED = ["claude.ai", "gemini.google.com"].includes(location.hostname);
+  const adapter = ADAPTED ? globalThis.__sessionGraphPageAdapter : null;
+  // A late/reinjected Claude or Gemini adapter must never inherit a ChatGPT-only runtime.
+  if (ADAPTED && !adapter) return;
   const previousRuntime = globalThis.__chatGptSessionGraphRuntime;
   // 2026-11-23: after an extension reload the old copy stays in the page but is cut off
   // ("Extension context invalidated", sends silently dropped). Only a still-connected copy may
@@ -34,6 +35,8 @@
 
   const rootMeta = new WeakMap();
   const sentSignatures = new Map();
+  const captureRetries = new Set();
+  let captureGeneration = 0;
   // DOM message -> the conversation it was sent under (see belongsHere).
   const rootOwner = new WeakMap();
   const pendingRoots = new Set();
@@ -48,6 +51,16 @@
   let bootTimer = null;
   let newChatSubmittedAt = 0;
   let sawLocalChat = false;
+  // Gemini draws an old chat's history seconds after the page is ready, sometimes in pieces. Until the user
+  // sends something or an answer is being written, what appears is history, not a new reply (0 = off).
+  const HISTORY_WINDOW_MS = 60000;
+  let historyUntil = 0;
+  let sentAt = 0; // the user may send before the history is even on screen
+  function drawingHistory() {
+    if (!historyUntil) return false;
+    if (performance.now() > historyUntil || document.querySelector(STOP_SELECTOR)) historyUntil = 0;
+    return historyUntil > 0;
+  }
 
   function cleanText(value) {
     return String(value || "").replace(/\u00a0/g, " ").trim();
@@ -73,8 +86,11 @@
   }
   function rememberNewChatSend(event) {
     if (adapter) {
-      if (!conversationIdFromUrl() && adapter.isNewChat() && adapter.isSendEvent(event))
-        newChatSubmittedAt = performance.now();
+      if (adapter.isSendEvent(event)) {
+        historyUntil = 0;
+        sentAt = performance.now();
+        if (!conversationIdFromUrl() && adapter.isNewChat()) newChatSubmittedAt = performance.now();
+      }
       return;
     }
     if (conversationIdFromUrl() || location.pathname !== "/") return;
@@ -92,6 +108,7 @@
   }
   function baselineAfterNavigation(previousHref) {
     const from = conversationIdFromHref(previousHref), to = conversationIdFromUrl();
+    sentAt = 0;
     if (!adapter && location.pathname.startsWith("/c/") && !to) sawLocalChat = true;
     if (!from && !to) return true; // still waiting for the real id
     const liveNewChat = !from && Boolean(to) && (sawLocalChat ||
@@ -418,7 +435,38 @@
     }
   }
 
+  function cancelCaptureRetries() {
+    captureGeneration++;
+    for (const timer of captureRetries) clearTimeout(timer);
+    captureRetries.clear();
+  }
+
+  // Signatures suppress duplicate DOM mutations while the worker is writing.
+  // Only an acknowledgement (including durable offline queueing) ends delivery.
+  async function sendCapture(type, payload, attempt = 0, generation = captureGeneration) {
+    const reply = await send(type, payload);
+    if (reply?.ok || !payload.conversationId || !payload.messages.length ||
+        generation !== captureGeneration || !alive()) return;
+    const current = msg => sentSignatures.get(msg.id) === signature(msg);
+    if (attempt >= 5) {
+      for (const msg of payload.messages) if (current(msg)) sentSignatures.delete(msg.id);
+      return;
+    }
+    const timer = setTimeout(() => {
+      captureRetries.delete(timer);
+      if (generation !== captureGeneration || !alive() ||
+          conversationIdFromUrl() !== payload.conversationId) return;
+      const messages = payload.messages.filter(current);
+      if (messages.length) void sendCapture(type, { ...payload, messages }, attempt + 1, generation);
+    }, 1000 * 2 ** attempt);
+    captureRetries.add(timer);
+  }
+
   async function fullSnapshot(baseline = false) {
+    if (adapter?.lazyHistory && conversationIdFromUrl()) {
+      if (baseline) historyUntil = sentAt ? 0 : performance.now() + HISTORY_WINDOW_MS;
+      else baseline = drawingHistory();
+    }
     const roots = registerRoots();
     const messages = roots.map(root => {
       const message = extractMessage(root);
@@ -427,7 +475,7 @@
     messages.forEach((message) => {
       sentSignatures.set(message.id, signature(message));
     });
-    await send("SG_SESSION_SNAPSHOT", { ...sessionPayload(messages), baseline });
+    await sendCapture("SG_SESSION_SNAPSHOT", { ...sessionPayload(messages), baseline });
     trackStreamCompletion();
   }
 
@@ -453,6 +501,7 @@
       const baseline = baselineAfterNavigation(lastHref);
       lastHref = location.href;
       pendingRoots.clear();
+      cancelCaptureRetries();
       sentSignatures.clear();
       needsReregister = false;
       await fullSnapshot(baseline);
@@ -480,7 +529,7 @@
     pendingRoots.clear();
 
     if (messages.length) {
-      await send("SG_MESSAGE_BATCH", sessionPayload(messages));
+      await sendCapture("SG_MESSAGE_BATCH", { ...sessionPayload(messages), ...(drawingHistory() && { baseline: true }) });
     }
     trackStreamCompletion();
   }
@@ -608,7 +657,8 @@
 
   function revealElement(element) {
     element.scrollIntoView({
-      behavior: "smooth",
+      // A background tab may never run the animation, so place the reply at once when the tab is hidden.
+      behavior: document.hidden ? "instant" : "smooth",
       block: "center",
       inline: "nearest"
     });
@@ -704,6 +754,7 @@
       baseline = baselineAfterNavigation(lastHref);
       lastHref = location.href;
       pendingRoots.clear();
+      cancelCaptureRetries();
       sentSignatures.clear();
       needsReregister = false;
     }
@@ -754,6 +805,7 @@
   }
 
   currentRuntime.dispose = () => {
+    cancelCaptureRetries();
     observer?.disconnect();
     observer = null;
     if (flushTimer) clearTimeout(flushTimer);

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatGPT Session Graph",
   "version": "0.9.91",
-  "description": "从 ChatGPT、Claude 网页和 Herdr Agent 会话增量维护实时认知任务图。",
+  "description": "从 ChatGPT、Claude、Gemini 网页和 Herdr Agent 会话增量维护实时认知任务图。",
   "minimum_chrome_version": "138",
   "permissions": [
     "alarms",
@@ -19,6 +19,7 @@
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
     "https://claude.ai/*",
+    "https://gemini.google.com/*",
     "http://127.0.0.1/*"
   ],
   "optional_host_permissions": [
@@ -63,13 +64,14 @@
       "matches": [
         "https://chatgpt.com/*",
         "https://chat.openai.com/*",
-        "https://claude.ai/*"
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
       ]
     }
   ],
   "content_scripts": [
     {
-      "matches": ["https://claude.ai/*"],
+      "matches": ["https://claude.ai/*", "https://gemini.google.com/*"],
       "js": [
         "panel-page.js"
       ],
@@ -78,6 +80,11 @@
     {
       "matches": ["https://claude.ai/*"],
       "js": ["content-claude.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content-gemini.js", "content.js"],
       "run_at": "document_idle"
     },
     {
