@@ -96,8 +96,53 @@ function Install-PortableNode {
     }
 }
 
+# Process.Start in Windows PowerShell 5.1 can leak pipe handles to the server,
+# so call CreateProcessW with inheritance off. The calls are declared through
+# reflection: Add-Type runs a compiler that fails when the user's folder has
+# characters outside the system code page.
+function Get-NativeMethods {
+    $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
+        [Reflection.AssemblyName]::new('SessionGraphNative'), [Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $type = $assembly.DefineDynamicModule('native').DefineType('SessionGraphNative', 'Public,Class,Sealed')
+    $import = [Runtime.InteropServices.DllImportAttribute]
+    $fields = [Reflection.FieldInfo[]]@($import.GetField('CharSet'), $import.GetField('SetLastError'))
+    $calls = @(
+        @('CreateProcessW', [bool], @([string], [Text.StringBuilder], [IntPtr], [IntPtr], [bool],
+            [uint32], [byte[]], [string], [byte[]], [byte[]])),
+        @('CloseHandle', [bool], @([IntPtr])),
+        @('WaitForSingleObject', [uint32], @([IntPtr], [uint32]))
+    )
+    foreach ($call in $calls) {
+        $method = $type.DefineMethod($call[0], 'Public,Static,PinvokeImpl', $call[1], [Type[]]$call[2])
+        $method.SetImplementationFlags('PreserveSig')
+        $method.SetCustomAttribute([Reflection.Emit.CustomAttributeBuilder]::new(
+            $import.GetConstructor(@([string])), @('kernel32.dll'), $fields,
+            [object[]]@([Runtime.InteropServices.CharSet]::Unicode, $true)))
+    }
+    return $type.CreateType()
+}
+
+function Start-HiddenProcess($Native, [string]$Exe, [string]$Arguments, [string]$Folder, [string[]]$Variables) {
+    $wide = [IntPtr]::Size -eq 8
+    $startup = [byte[]]::new($(if ($wide) { 104 } else { 68 }))   # STARTUPINFOW, cb first
+    $startup[0] = $startup.Length
+    $child = [byte[]]::new($(if ($wide) { 24 } else { 16 }))      # PROCESS_INFORMATION
+    $environment = [Text.Encoding]::Unicode.GetBytes(($Variables -join "`0") + "`0`0")
+    # CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, BELOW_NORMAL_PRIORITY_CLASS
+    $flags = [uint32](0x08000000 -bor 0x00000400 -bor 0x00004000)
+    if (-not $Native::CreateProcessW($Exe, [Text.StringBuilder]::new("`"$Exe`" $Arguments"), [IntPtr]::Zero,
+            [IntPtr]::Zero, $false, $flags, $environment, $Folder, $startup, $child)) {
+        throw [ComponentModel.Win32Exception]::new([Runtime.InteropServices.Marshal]::GetLastWin32Error())
+    }
+    $handles = foreach ($i in 0, 1) {
+        if ($wide) { [IntPtr][BitConverter]::ToInt64($child, 8 * $i) } else { [IntPtr][BitConverter]::ToInt32($child, 4 * $i) }
+    }
+    [void]$Native::CloseHandle($handles[1])
+    return $handles[0]
+}
+
 function Start-GraphService([string]$NodeExe, [string]$Entry) {
-    Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Launcher.cs')))
+    $native = Get-NativeMethods
     $name = 'sg-ready-' + [Guid]::NewGuid().ToString('N')
     $arguments = '--disable-warning=ExperimentalWarning "' + $Entry + '" start ' + $name
     $allowed = @('SystemRoot','WINDIR','TEMP','TMP','LOCALAPPDATA','SG_PORT','SG_OFFLINE',
@@ -108,13 +153,13 @@ function Start-GraphService([string]$NodeExe, [string]$Entry) {
     }
     $pipe = [IO.Pipes.NamedPipeServerStream]::new($name, [IO.Pipes.PipeDirection]::In, 1,
         [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous)
-    $process = $null
+    $process = [IntPtr]::Zero
     try {
         $connecting = $pipe.WaitForConnectionAsync()
-        $process = [GraphLauncher]::Start($NodeExe, $arguments, $PSScriptRoot, $variables)
+        $process = Start-HiddenProcess $native $NodeExe $arguments $PSScriptRoot $variables
         $time = [Diagnostics.Stopwatch]::StartNew()
         while (-not $connecting.Wait(150)) {
-            if ([GraphLauncher]::WaitForSingleObject($process, 0) -eq 0 -and -not $connecting.Wait(500)) {
+            if ($native::WaitForSingleObject($process, 0) -eq 0 -and -not $connecting.Wait(500)) {
                 throw 'Session Graph exited early. Check Node.js 24 and extract the full repository.'
             }
             if ($time.Elapsed.TotalSeconds -ge 60) { throw 'Session Graph did not start in 60 seconds. Check folder access and retry.' }
@@ -125,13 +170,13 @@ function Start-GraphService([string]$NodeExe, [string]$Entry) {
         $reply = $reading.Result | ConvertFrom-Json
         foreach ($line in $reply.lines) { Write-Host $line }
         if (-not $reply.ok) {
-            [void][GraphLauncher]::WaitForSingleObject($process, 5000)
+            [void]$native::WaitForSingleObject($process, 5000)
             return 1
         }
         return 0
     } finally {
         $pipe.Dispose()
-        if ($process) { $process.Dispose() }
+        if ($process -ne [IntPtr]::Zero) { [void]$native::CloseHandle($process) }
     }
 }
 

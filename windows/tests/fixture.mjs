@@ -15,7 +15,8 @@ export const sampleUrl = `/session-graph/c/${sampleId}`;
 
 export function sandbox(parent = tmpdir()) {
   setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL);
-  return mkdtempSync(join(realpathSync(parent), "sg test 测试-"));
+  // No single Windows code page has both, so this fails wherever a path is converted to one.
+  return mkdtempSync(join(realpathSync(parent), "sg test 测试한국-"));
 }
 
 // Only OS locations are inherited. No profile, Node modules, credentials,
