@@ -213,7 +213,8 @@ export function taskTree(store, taskId) {
     if (!data.nodeId || data.state === 'dormant' || data.hasTask === false || (data.source === 'web' && !openWebTab(data))) continue;
     if (!from.has(data.nodeId)) from.set(data.nodeId, new Set());
     from.get(data.nodeId).add(data.source !== 'web' ? /^herdr:([^:]+)/.exec(id)?.[1] ?? 'agent'
-      : id.startsWith('claude:') || /^https:\/\/claude\.ai\//.test(data.url ?? '') ? 'claude_web' : 'gpt_web');
+      : id.startsWith('claude:') || /^https:\/\/claude\.ai\//.test(data.url ?? '') ? 'claude_web'
+      : id.startsWith('gemini:') || /^https:\/\/gemini\.google\.com\//.test(data.url ?? '') ? 'gemini_web' : 'gpt_web');
   }
   const fromOf = id => [...from.get(id) ?? []].sort();
 

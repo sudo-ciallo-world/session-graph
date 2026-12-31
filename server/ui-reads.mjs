@@ -122,3 +122,53 @@ export function agentUi(store, id, canClose = false) {
 }
 import { digestOf } from './migration.mjs';
 
+
+// 「完成历史」：按验收时间从新到旧翻页；带关键词时连问题、结论、下一步和更早归档的一起搜。
+// /graph-ui 只给没做完的卡，完成的不在里面，所以这一页要自己来读。
+const FINISHED_PAGE = 60;
+const like = text => '%' + text.replace(/[\\%_]/g, match => '\\' + match) + '%';
+export function finishedTasks(store, { query = '', before = null } = {}) {
+  const text = String(query ?? '').trim().slice(0, 120), limit = FINISHED_PAGE;
+  const [beforeAt, beforeId] = Array.isArray(before) ? before : [];
+  const at = Number.isSafeInteger(beforeAt) ? beforeAt : Number.MAX_SAFE_INTEGER;
+  let rows;
+  if (!text) {
+    const accepted = `json_extract(data,'$.acceptedAt')`;
+    rows = store.readRows(`SELECT id,version,data FROM nodes INDEXED BY nodes_cold WHERE deleted=0 AND status='completed'
+      AND json_type(data,'$.acceptedAt')='integer' AND ${accepted}<=? AND (${accepted}<? OR id<?)
+      AND json_extract(data,'$.type') IN ('Task','Project') ORDER BY ${accepted} DESC, id DESC LIMIT ?`, at, at, String(beforeId ?? ''), limit + 1);
+  } else {
+    // 先只在索引里挑出编号，再按编号取正文；一条语句写完会让整张表的 JSON 都解析一遍（1 秒对 0.1 秒）。
+    const pattern = like(text), hits = new Set();
+    // 对话名称也能搜：先找对话，再看它挂着的那张卡。
+    for (const { id, node } of store.db.prepare(`SELECT id,json_extract(data,'$.nodeId') node FROM sessions
+      WHERE deleted=0 AND json_extract(data,'$.title') LIKE ? ESCAPE '\\' LIMIT 200`).all(pattern)) hits.add(node).add('session:' + id);
+    for (const { id } of store.db.prepare(`SELECT id FROM nodes INDEXED BY nodes_find WHERE deleted=0 AND status='completed'
+      AND (title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\') ORDER BY updated DESC LIMIT ?`).all(pattern, pattern, limit * 4)) hits.add(id);
+    const row = store.db.prepare(`SELECT id,version,data FROM nodes WHERE id=? AND deleted=0 AND status='completed'`);
+    rows = [...hits].filter(Boolean).map(id => row.get(id)).filter(Boolean).map(({ id, version, data }) => ({ id, version, data: JSON.parse(data) }))
+      .sort((a, b) => (b.data.acceptedAt ?? 0) - (a.data.acceptedAt ?? 0)).slice(0, limit);
+  }
+  const more = rows.length > limit;
+  const cards = rows.slice(0, limit).map(({ id, version, data }) => ({ id, version, type: data.type, title: data.title, summary: data.summary || '',
+    acceptedAt: data.acceptedAt ?? null, completedBy: data.completionSource ?? '', parentId: data.parentId ?? null,
+    conversationId: data.source?.conversationId || data.completionSessionId || '', createdBy: data.source?.createdBy ?? '' }));
+  if (text && cards.length < limit) {
+    // 更早归档的只剩标题和摘要，没有验收时间，排在最后。
+    for (const { data } of store.readRows(`SELECT id,version,data FROM meta WHERE deleted=0 AND id>='cold-card:' AND id<'cold-card;'
+      AND json_extract(data,'$.status')='completed' AND (json_extract(data,'$.title') LIKE ? ESCAPE '\\' OR json_extract(data,'$.summary') LIKE ? ESCAPE '\\')
+      ORDER BY json_extract(data,'$.updatedAt') DESC LIMIT ?`, like(text), like(text), limit - cards.length)) {
+      cards.push({ id: data.id, version: data.version, type: data.type ?? '', title: data.title, summary: data.summary || '',
+        acceptedAt: data.updatedAt ?? null, archived: true, completedBy: '', parentId: data.parentId ?? null, conversationId: '', createdBy: '' });
+    }
+  }
+  const session = store.db.prepare('SELECT data FROM sessions WHERE id=? AND deleted=0');
+  const parent = store.db.prepare('SELECT title FROM nodes WHERE id=? AND deleted=0');
+  for (const card of cards) {
+    const found = card.conversationId && session.get(card.conversationId), data = found ? JSON.parse(found.data) : null;
+    if (data) Object.assign(card, { conversationTitle: data.title || '', url: data.url || '', agent: data.agent || '' });
+    if (card.parentId) card.parentTitle = parent.get(card.parentId)?.title ?? '';
+  }
+  const last = rows[limit - 1];
+  return { cards, next: more ? [last.data.acceptedAt, last.id] : null };
+}

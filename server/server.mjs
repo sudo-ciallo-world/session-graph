@@ -15,7 +15,7 @@ import { scheduleSnapshots } from './snapshots.mjs';
 import { scheduleWatchdog } from './watchdog.mjs';
 import { makeIdleReader } from './desktop-idle.mjs';
 import { applyInteraction, applySource, consoleReply, findCards, selectSourceSteps } from './interaction.mjs';
-import { agentUi, graphUi, nativeAcceptance } from './ui-reads.mjs';
+import { agentUi, finishedTasks, graphUi, nativeAcceptance } from './ui-reads.mjs';
 import { cardStates, mergedInto, taskChoices, taskTree } from './task-tree.mjs';
 import { makeTidyJobs } from './tidy-jobs.mjs';
 import { taskContext } from './task-context.mjs';
@@ -584,6 +584,10 @@ export function makeServer({ store, token, verifyPair, migrationDirectory, legac
       }
       if (path === '/cards/find' && req.method === 'GET') {
         return json(res, 200, findCards(store, url.searchParams.get('q'), url.searchParams.get('accepted') === '1'));
+      }
+      if (path === '/cards/finished' && req.method === 'GET') {
+        const before = /^(\d{1,16}):(.+)$/.exec(url.searchParams.get('before') ?? '');
+        return json(res, 200, finishedTasks(store, { query: url.searchParams.get('q'), before: before && [+before[1], before[2]] }));
       }
       if (path === '/interaction' && req.method === 'POST') {
         const command = await payload(req, 16 * 1024 * 1024);

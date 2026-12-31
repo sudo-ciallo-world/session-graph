@@ -1,3 +1,4 @@
+import { emptyNote } from "./history-view.js";
 // Tasks an older build accepted only because their Agent was closed. The user
 // previews the list and picks what to bring back; only work that was still
 // waiting is preselected. Restoring never sends a task or wakes an Agent.
@@ -6,24 +7,28 @@ const CATEGORY_LABELS = {
   already_resolved: "原来已完成",
 };
 
-export function installClosureRecoveryUI({ anchor, request, notify, reload }) {
-  const button = document.createElement("button");
-  button.type = "button"; button.className = "sg-recovery-toggle";
-  button.textContent = "找回误验收任务";
-  button.title = "旧版本关掉 Agent 时顺手验收了的任务，可在这里预览后找回";
-  anchor.append(button);
-  let panel, results, submit, candidates = [];
+const say = text => Object.assign(document.createElement("p"), { className: "usage-empty", textContent: text });
+const time = value => value ? new Date(value).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "时间未知";
 
-  const close = () => { panel.hidden = true; button.focus(); };
-  const time = (value) => value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "时间未知";
+// 住在「更多」面板的「找回误验收」页里：host 管开关，这里只画清单和恢复。
+export function installClosureRecoveryUI({ host, request, notify, reload }) {
+  let results, foot, count, submit, candidates = [];
+
+  function recount() {
+    const chosen = results.querySelectorAll("input:checked").length;
+    count.textContent = chosen ? `选了 ${chosen} 个，共 ${candidates.length} 个` : `共 ${candidates.length} 个，还没选`;
+    submit.disabled = !chosen;
+  }
 
   function renderResults() {
-    results.replaceChildren();
+    foot.hidden = !candidates.length;
     if (!candidates.length) {
-      const empty = document.createElement("p");
-      empty.textContent = "没有需要找回的任务。";
-      results.append(empty); submit.disabled = true; return;
+      results.replaceChildren(emptyNote("没有被误验收的任务",
+        "旧版本关掉一个 Agent 时，会顺手把它的任务也验收掉。真碰上了，这些任务会列在这里，勾一下就能放回树上。",
+        "M20 12a8 8 0 1 1-3-6.2", "m8.5 11.5 3 3L20 6"));
+      return;
     }
+    const group = document.createElement("div"); group.className = "sg-history-group";
     for (const candidate of candidates) {
       const row = document.createElement("label");
       row.className = "sg-recovery-row sg-closure-row";
@@ -34,19 +39,19 @@ export function installClosureRecoveryUI({ anchor, request, notify, reload }) {
       const title = document.createElement("h3"); title.textContent = candidate.title || "未命名任务";
       const meta = document.createElement("p");
       meta.textContent = `${CATEGORY_LABELS[candidate.category] || "原来进行中"} · 验收于 ${time(candidate.acceptedAt)}`;
-      copy.append(title, meta); row.append(box, copy); results.append(row);
+      copy.append(title, meta); row.append(box, copy); group.append(row);
     }
-    submit.disabled = false;
+    results.replaceChildren(group);
+    recount();
   }
 
   async function preview() {
-    results.replaceChildren(Object.assign(document.createElement("p"), { textContent: "正在读取…" }));
-    submit.disabled = true;
+    results.replaceChildren(say("正在读取…")); foot.hidden = true;
     try {
       candidates = (await request("SG_AGENT_CLOSURE_RECOVERY", { action: "preview" })).candidates || [];
       renderResults();
     } catch (error) {
-      results.replaceChildren(Object.assign(document.createElement("p"), { textContent: error.message }));
+      results.replaceChildren(emptyNote("没读到清单", error.message, "M12 3 21 20H3z", "M12 9v5M12 17h.01"));
     }
   }
 
@@ -58,7 +63,7 @@ export function installClosureRecoveryUI({ anchor, request, notify, reload }) {
     try {
       const response = await request("SG_AGENT_CLOSURE_RECOVERY", { action: "restore", candidates: selected });
       notify(`已找回 ${response.restored?.length ?? selected.length} 个任务；要执行请重新选执行方式`);
-      close();
+      host.close();
       await reload();
     } catch (error) {
       // The list changed since the preview: the backend refuses the whole batch.
@@ -67,25 +72,19 @@ export function installClosureRecoveryUI({ anchor, request, notify, reload }) {
     }
   }
 
-  button.addEventListener("click", () => {
-    if (!panel) {
-      panel = document.createElement("section"); panel.className = "sg-recovery-panel";
+  host.onShow(() => {
+    if (!results) {
+      const panel = document.createElement("section"); panel.className = "sg-recovery-panel";
       panel.setAttribute("aria-label", "找回关 Agent 时被误验收的任务");
-      const head = document.createElement("header");
-      const heading = document.createElement("h2"); heading.textContent = "找回被误验收的任务";
-      const closeButton = document.createElement("button");
-      closeButton.type = "button"; closeButton.textContent = "关闭"; closeButton.onclick = close;
-      head.append(heading, closeButton);
-      const hint = document.createElement("p"); hint.className = "sg-closure-hint";
-      hint.textContent = "旧版本关掉 Agent 时会顺手验收任务。勾选的会恢复原状态，不会自动开始执行。";
       results = document.createElement("div"); results.className = "sg-recovery-results";
+      results.addEventListener("change", recount);
+      foot = document.createElement("div"); foot.className = "sg-closure-foot"; foot.hidden = true;
+      count = document.createElement("span");
       submit = document.createElement("button");
-      submit.type = "button"; submit.className = "sg-closure-submit"; submit.textContent = "恢复所选";
+      submit.type = "button"; submit.className = "toolbar-button primary sg-closure-submit"; submit.textContent = "放回树上";
       submit.onclick = restore;
-      panel.append(head, hint, results, submit); document.body.append(panel);
-      panel.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+      foot.append(count, submit); panel.append(results, foot); host.root.append(panel);
     }
-    panel.hidden = false;
-    preview();
+    void preview();
   });
 }

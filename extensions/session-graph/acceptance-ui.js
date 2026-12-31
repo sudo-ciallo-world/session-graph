@@ -3,6 +3,7 @@ import { acceptanceChanges } from "./acceptance-core.js";
 
 // Local extension of the existing light workbench: immediate state, honest
 // saving/error feedback, persistent undo, and a searchable non-modal recovery list.
+// 主面板不传 anchor：它的「完成历史」在 history-view.js，这里只管验收、撤销和状态条。
 export function installAcceptanceUI({ state, anchor, request, render, notify, undoStack, reveal, isLive, ensureFullGraph, releaseFullGraph }) {
   const pending = new Map();
   let revision = 0;
@@ -10,7 +11,7 @@ export function installAcceptanceUI({ state, anchor, request, render, notify, un
   let confirmedOperationId = 0;
   const button = document.createElement("button");
   button.type = "button"; button.className = "sg-recovery-toggle"; button.textContent = "完成历史";
-  anchor.append(button);
+  anchor?.append(button);
   const status = document.createElement("div");
   status.className = "sg-acceptance-status"; status.hidden = true;
   const message = document.createElement("span");
