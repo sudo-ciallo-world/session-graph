@@ -3,7 +3,7 @@
 import { applySemanticPatch, createUserNode, deleteUserNode, moveUserNode, patchUserNode, restoreDeletedNode } from "/graph-core.js";
 import { applyManualNodeDrop } from "/priority-core.js";
 import { updateAcceptance } from "/acceptance-core.js";
-import { conversations, dragGraph, fullGraph, openingGraph } from "./data.js";
+import { conversations, dragGraph, finishedCards, fullGraph, modelRoles, openingGraph, reopenedCard, usageRows, wronglyClosed } from "./data.js";
 
 let graph = ({ opening: openingGraph, drag: dragGraph }[globalThis.SG_SCENE] || fullGraph)(), seq = 1;
 const listeners = new Set();
@@ -40,7 +40,43 @@ const actions = {
   SG_MOVE_NODE: p => run(g => moveUserNode(g, p.nodeId, p.direction)),
   SG_DELETE_NODE: p => run(g => deleteUserNode(g, p.nodeId)),
   SG_UNDELETE_NODE: p => run(g => restoreDeletedNode(g, p.undo)),
+  SG_RESTORE_ACCEPTED: p => { bringBack(p.nodeId); },
+  SG_MODELS_GET: () => ({ roles: models }),
+  SG_MODELS_SET: ({ role, ...option }) => ({ role: Object.assign(models[role], option) }),
+  SG_AGENT_CLOSURE_RECOVERY: p => {
+    if (p.action !== "restore") return { candidates: lost };
+    const ids = p.candidates.map(item => item.nodeId);
+    commit(g => { for (const item of lost) if (ids.includes(item.nodeId)) g.nodes[item.nodeId] = reopenedCard({ id: item.nodeId, type: "Task", title: item.title, parentId: "trip" }); });
+    lost = lost.filter(item => !ids.includes(item.nodeId));
+    return { restored: ids };
+  },
 };
+// The pages behind the More button.
+let finished = finishedCards(), lost = wronglyClosed();
+const models = modelRoles();
+function bringBack(id) {
+  const done = finished.find(item => item.id === id);
+  if (done) finished = finished.filter(item => item !== done);
+  commit(g => { if (done) g.nodes[id] = reopenedCard(done); else updateAcceptance(g, [{ nodeId: id, accepted: false }]); });
+}
+// Cards the visitor has just marked done come first, then the made-up older ones.
+function finishedPage(query) {
+  const chats = conversations();
+  const mine = Object.values(graph.nodes).filter(node => node.user?.accepted).map(node => {
+    const chat = node.auto.messageRefs?.[0]?.conversationId || "", parentId = node.user.parentId ?? node.auto.parentId;
+    return { id: node.id, version: 1, type: node.type, title: node.user.title || node.auto.title, summary: "", acceptedAt: node.user.acceptedAt, completedBy: "", parentId,
+      parentTitle: graph.nodes[parentId]?.auto.title || "", conversationId: chat.replace("chatgpt:", ""), conversationTitle: chats[chat]?.title || "", createdBy: "semantic" };
+  });
+  const text = query.trim().toLowerCase();
+  const cards = [...mine, ...finished].filter(item => !text || `${item.title} ${item.conversationTitle}`.toLowerCase().includes(text));
+  return { cards: cards.sort((a, b) => b.acceptedAt - a.acceptedAt), next: null };
+}
+export function read(url) {
+  if (url.pathname === "/graph-ui") return snapshot();
+  if (url.pathname === "/usage") return { rows: usageRows() };
+  if (url.pathname === "/cards/finished") return finishedPage(url.searchParams.get("q") || "");
+  return null;
+}
 function run(change) {
   let extra;
   commit(g => { const { graph: next, ...rest } = change(g); extra = rest; return next; });

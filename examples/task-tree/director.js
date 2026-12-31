@@ -62,38 +62,36 @@ const release = () => { const target = under(); fire("pointerup", target); fire(
 async function click(target, ms) { await glide(middle(target), ms); await sleep(90); ripple(); const hit = press(); await sleep(70); release(); fire("click", hit); }
 const leave = () => pointer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240 }).finished.then(() => { pointer.style.opacity = 0; });
 
-// The page's own "centre this card", with its own glide
-function center(id) { const camera = $("#camera"); camera.classList.add("gliding"); dispatchEvent(new CustomEvent("sg-find-center", { detail: { nodeId: id } })); setTimeout(() => camera.classList.remove("gliding"), 300); }
 const openCard = async (id, child) => { fire("click", (await until(() => node(id))).querySelector(".collapse-node")); await until(() => node(child)); };
 
 async function opening() {
-  const stage = document.body.appendChild(el("div", "demo-chats")), top = 66, room = innerHeight - top - 96, columns = innerWidth < 700 ? 2 : 4, rows = Math.ceil(CHATS.length / columns);
-  const wobble = [[-8, 6, -3], [10, -4, 2], [-4, 14, -1.5], [8, 2, 3], [14, 2, 2.5], [-10, 10, -2], [6, -6, 1.5], [-12, 8, -3], [-6, 2, 1.5], [12, 8, -2.5], [-2, -4, 2], [6, 6, -1]];
+  const stage = document.body.appendChild(el("div", "demo-chats")), top = 66, room = innerHeight - top - 96, columns = innerWidth < 700 ? 2 : innerWidth < 1150 ? 5 : 6, rows = Math.ceil(CHATS.length / columns);
+  const wobble = [[-6, 6, -3], [8, -4, 2], [-4, 10, -1.5], [6, 2, 3], [-8, 4, -2], [10, 2, 2.5], [-8, 8, -2]];
   const chats = CHATS.map(([id, site, name, reply, task], i) => {
-    const source = pendingSource({ sourceKind: site === "Claude" ? "claude_web" : "gpt_web" }), box = stage.appendChild(el("article", "demo-chat", `<header><span></span>${site}<i></i></header><b></b><p></p>`));
+    const source = pendingSource({ sourceKind: { Claude: "claude_web", Gemini: "gemini_web" }[site] || "gpt_web" }), box = stage.appendChild(el("article", "demo-chat", `<header><span></span>${site}<i></i></header><b></b><p></p>`));
     box.style.setProperty("--brand", site === "Claude" ? "#a27c1d" : source.color);
     box.querySelector("header span").replaceWith(sourceLogo(source)); box.querySelector("b").textContent = name; box.querySelector("p").textContent = reply;
-    const wide = innerWidth / columns, tall = room / rows, [dx, dy, turn] = wobble[i];
-    const x = (i % columns + .5) * wide - 112 + dx, y = top + (Math.floor(i / columns) + .5) * tall - 46 + dy;
-    box.style.transform = `translate(${x}px, ${y}px) rotate(${turn}deg)`;
+    const wide = (innerWidth - 24) / columns, tall = room / rows, [dx, dy, turn] = wobble[i % wobble.length];
+    const width = Math.min(224, wide + 6), x = 12 + (i % columns + .5) * wide - width / 2 + dx, y = top + (Math.floor(i / columns) + .5) * tall - 46 + dy;
+    box.style.width = `${width}px`; box.style.transform = `translate(${x}px, ${y}px) rotate(${turn}deg)`;
     return { id, task, box, x, y, turn };
   });
   await sleep(150);
-  caption(say("12 AI chats. Which one was next?", "12 个 AI 聊天，刚才该做哪个？"));
+  caption(say("24 AI chats. Which one was next?", "24 个 AI 聊天，刚才该做哪个？"));
   chats.forEach(({ box, x, y, turn }, i) => {
-    box.animate([{ opacity: 0, transform: `translate(${x}px, ${y + 26}px) rotate(${turn}deg) scale(.86)` }, { opacity: 1, transform: `translate(${x}px, ${y}px) rotate(${turn}deg)` }], { duration: 300, delay: i * 45, easing: "cubic-bezier(.2,.8,.3,1.2)", fill: "both" });
+    box.animate([{ opacity: 0, transform: `translate(${x}px, ${y + 26}px) rotate(${turn}deg) scale(.86)` }, { opacity: 1, transform: `translate(${x}px, ${y}px) rotate(${turn}deg)` }], { duration: 300, delay: i * 32, easing: "cubic-bezier(.2,.8,.3,1.2)", fill: "both" });
   });
   await sleep(2300);
 
-  // The first three chats become the three tasks, the other nine join them. Every landing is one change row, the same kind
-  // the local service sends after it has read a reply.
+  // One chat per task brings the task in, the others join them. Every landing is one change row, the same kind the local
+  // service sends after it has read a reply.
   caption(say("Session Graph sorts them into one tree.", "Session Graph 把它们理成一棵树"));
   const land = async ({ id, box, x, y, turn }, [tx, ty], after) => {
     await box.animate([{ opacity: 1, transform: `translate(${x}px, ${y}px) rotate(${turn}deg) scale(1)` }, { opacity: 1, offset: .75, transform: `translate(${tx - 112 + (x - tx + 112) * .08}px, ${ty - 46 + (y - ty + 46) * .08}px) rotate(0deg) scale(.5)` }, { opacity: 0, transform: `translate(${tx - 112}px, ${ty - 46}px) scale(.25)` }], { duration: 560, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" }).finished;
     after?.();
   };
-  const first = chats.slice(0, 3), rest = chats.slice(3), side = Math.min(300, innerWidth * .3);
-  await Promise.all(first.map((chat, i) => land(chat, [innerWidth / 2 + [-side, 0, side][i], innerHeight * .6])));
+  const first = chats.filter((chat, i) => chats.findIndex(other => other.task === chat.task) === i), rest = chats.filter(chat => !first.includes(chat)), spread = Math.min(720, innerWidth * .7);
+  await Promise.all(first.map((chat, i) => land(chat, [innerWidth / 2 + (i / (first.length - 1) - .5) * spread, innerHeight * .5])));
   commit(g => {
     for (const c of CARDS) g.nodes[c[0]] = card(c[0]);
     for (const { task } of first) addTier(g, task);
@@ -101,22 +99,22 @@ async function opening() {
   });
   await openCard("proj", "task-post"); await sleep(320);
   await Promise.all(rest.map(async (chat, i) => {
-    await sleep(i * 150);
-    await land(chat, middle(node(chat.task), .3, .8), () => commit(g => linkChat(g, chat.id)));
+    await sleep(i * 90);
+    await land(chat, middle(node(chat.task) || node("trip"), .3, .8), () => commit(g => linkChat(g, chat.id)));
   }));
   stage.remove();
   await sleep(500);
 
   // One card stays lit.
-  await click(node("task-login").querySelector(".collapse-node"), 560);
-  await until(() => node("next-retest")); await sleep(420);
+  await click(node("task-fix").querySelector(".collapse-node"), 560);
+  await until(() => node("next-retest")); await sleep(1300);
   spotlight("next-retest"); leave();
-  caption(say("12 chats. <em>One next step.</em>", "12 个聊天，<em>只看这一步。</em>"));
+  caption(say("24 chats. <em>One next step.</em>", "24 个聊天，<em>只看这一步。</em>"));
   await sleep(2100);
   await click(node("next-retest"), 480); await sleep(480);
   await click(await until(() => node("next-retest")?.querySelector(".accept-node")), 420);
   await sleep(620);
-  spotlight("next-tests"); leave(); center("next-tests");
+  spotlight("next-tests"); leave();
   caption(say("Done. <em>Then the next one.</em>", "做完了，<em>接着是下一步。</em>"));
   await sleep(2100);
 }
@@ -149,7 +147,7 @@ async function drag() {
 }
 
 let help, helpTimer;
-const invite = say("Your turn: open a card, drag it, double-click it.", "换你试：点开一张、拖一张，再双击看看。");
+const invite = say("Your turn: open “Fix before launch”, drag a card, or look inside More.", "换你试：点开「上线前要修的」、拖一张卡，或者看看右上角的「更多」。");
 function handOver() {
   help = document.body.appendChild(el("div", "demo-help", `<span></span><button type="button">${say("Replay", "重播")}</button>`));
   help.firstChild.textContent = invite;
