@@ -1,5 +1,5 @@
 export const WEB_CAPTURE_KEY = 'notice:web-capture-health';
-const sites = ['chatgpt.com', 'claude.ai'];
+const sites = ['chatgpt.com', 'claude.ai', 'gemini.google.com'];
 
 export function captureHealth(store, input) {
   const missing = sites.filter(site => input.missing?.includes?.(site));

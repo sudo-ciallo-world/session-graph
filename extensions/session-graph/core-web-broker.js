@@ -1,4 +1,5 @@
 import { checkedWebTarget } from "./web-focus.js";
+import { WEB_CHAT_PATTERNS } from "./web-source.js";
 
 const KEY = "ctg:focusflow:v1";
 export function installWebBroker({ storage, tabs, manifestVersion, fetcher = fetch }) {
@@ -6,7 +7,7 @@ export function installWebBroker({ storage, tabs, manifestVersion, fetcher = fet
   async function jump(input, expiresAt) {
     const start = performance.now(), target = checkedWebTarget(input);
     if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt) throw Error("网页跳转请求已过期");
-    const found = (await tabs.query({ url: ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://claude.ai/*"] }))
+    const found = (await tabs.query({ url: WEB_CHAT_PATTERNS }))
       .find(tab => {
         try { return checkedWebTarget({ conversationId: target.conversationId, url: tab.url || tab.pendingUrl }).conversationId === target.conversationId; }
         catch { return false; }

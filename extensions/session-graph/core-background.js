@@ -1,9 +1,9 @@
 import { coreClient, coreOutbox } from "./core-client.js";
 import { localActions } from "./core-local-actions.js";
 import { isDormantTab, liveConversationId, tabConversationId } from "./tab-presence.js";
-import { WEB_CHAT_PATTERNS, senderConversationId, webConversationId } from "./web-source.js";
+import { WEB_CHAT_PATTERNS, senderConversationId, webConversationId, webProvider } from "./web-source.js";
 import { installSelfReload } from "./self-reload.js";
-import { CAPTURE_PREFIX, captureStatusKey, createCaptureConsumer } from "./capture-receipts.js";
+import { CAPTURE_ALARM, CAPTURE_PREFIX, captureStatusKey, createCaptureConsumer } from "./capture-receipts.js";
 import { writeConfiguredCaptureBackup } from "./capture-storage.js";
 import { installCaptureSurface } from "./capture-surface.js";
 import { backupPreference, priorityBackupInfo } from "./priority-backup.js";
@@ -93,16 +93,28 @@ function tabTitle(tab) {
   return title && title !== "ChatGPT" && !/^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+\/\S*$/.test(title) ? title : "";
 }
 const captureSurface = installCaptureSurface();
+let captureRetryArmed = false;
+async function retryCapture(error) {
+  if (captureRetryArmed || [400, 404, 409, 410, 422].includes(error.status)) return;
+  captureRetryArmed = true;
+  try { await chrome.alarms.create(CAPTURE_ALARM, { delayInMinutes: 1 }); }
+  catch (alarmError) { captureRetryArmed = false; logError(alarmError); }
+}
 const captures = createCaptureConsumer({
   storage, backupReceipt: writeConfiguredCaptureBackup,
   async importReceipt(receipt) {
-    await connect();
-    const result = await client.request("/interaction", { method: "POST",
-      data: { id: `quick-capture:${receipt.id}`, type: "SG_ADD_INBOX", payload: receipt } });
-    if (!result.ok) throw Error("收件未确认");
-    const key = captureStatusKey(receipt.id);
-    const previous = (await storage.get(key))[key] || {};
-    await storage.set({ [key]: { ...previous, state: "imported", importedAt: Date.now(), error: "" } });
+    try {
+      await connect();
+      const result = await client.request("/interaction", { method: "POST",
+        data: { id: `quick-capture:${receipt.id}`, type: "SG_ADD_INBOX", payload: receipt } });
+      if (!result.ok) throw Error("收件未确认");
+      const key = captureStatusKey(receipt.id);
+      const previous = (await storage.get(key))[key] || {};
+      await storage.set({ [key]: { ...previous, state: "imported", importedAt: Date.now(), error: "" } });
+    } catch (error) {
+      await retryCapture(error);
+      throw error;
+    }
   },
 });
 chrome.commands.onCommand.addListener(command => {
@@ -221,6 +233,10 @@ chrome.tabs.onReplaced.addListener((newId, oldId) => {
 chrome.windows.onRemoved.addListener(() => void webClose.windowRemoved().catch(logError));
 chrome.alarms.create("ctg-core-outbox", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === CAPTURE_ALARM) {
+    captureRetryArmed = false;
+    void captures.resume().catch(retryCapture);
+  }
   if (alarm.name === WEB_CLOSE_ALARM || alarm.name === "ctg-core-outbox") void webClose.check().catch(logError);
   // Key-only lookup every 30 seconds (< 10 ms when empty); no request when empty.
   if (alarm.name === "ctg-core-outbox") {
@@ -348,8 +364,7 @@ async function injectExistingTabs() {
   const items = await chrome.tabs.query({ url: WEB_CHAT_PATTERNS });
   await Promise.all(items.filter(tab => !isDormantTab(tab)).map(tab => chrome.scripting.executeScript({
     target: { tabId: tab.id },
-    files: new URL(tab.url).hostname === "claude.ai"
-      ? ["panel-page.js", "content-claude.js", "content.js"] : ["panel-page.js", "content.js"],
+    files: ["panel-page.js", ...({ claude: ["content-claude.js"], gemini: ["content-gemini.js"] })[webProvider(tab.url)] || [], "content.js"],
   }).catch(() => {})));
 }
 chrome.runtime.onInstalled.addListener(() => { injectExistingTabs().catch(logError); });
@@ -358,4 +373,4 @@ installSelfReload();
 void webBroker.refresh();
 captureHealth.update(true).catch(logError);
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(logError);
-connect().then(async () => { await outbox.retry(); await captures.resume(); }).catch(logError);
+connect().then(() => outbox.retry()).catch(logError).then(() => captures.resume()).catch(retryCapture);

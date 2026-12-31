@@ -1,4 +1,5 @@
 import { tabConversationId } from "./tab-presence.js";
+import { WEB_CHAT_PATTERNS as CHAT_URLS } from "./web-source.js";
 
 // Auto Tab Discard (and Chrome's memory saver) skip tabs with
 // autoDiscardable === false. A sleeping chat tab hides its pending reply and
@@ -7,7 +8,6 @@ import { tabConversationId } from "./tab-presence.js";
 // Only tabs this extension locked are ever unlocked again, so a manual
 // "do not discard this tab" from Auto Tab Discard is left alone.
 const STATE_KEY = "ctg:keep-awake:v1";
-const CHAT_URLS = ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://claude.ai/*"];
 export const GENERATING_TTL = 30 * 60 * 1000;
 
 export function wantsAwake(row, generatingUntil, now = Date.now()) {
