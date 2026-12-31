@@ -2,22 +2,22 @@
 
 [English](README.md) | 简体中文
 
-把开着的 ChatGPT 和 Claude 聊天归成一棵任务树，回来一看就知道接着做什么。
+把开着的 ChatGPT、Claude 和 Gemini 聊天归成一棵任务树，回来一看就知道接着做什么。
 
-**[在线试玩](https://sudo-ciallo-world.github.io/session-graph/demo/?lang=zh)**（免安装，内置 12 个示例聊天） · [工作原理](#它是怎么工作的) · [数据与隐私](#数据与隐私) · [现状与计划](#现状与计划) · [限制](#限制)
+**[在线试玩](https://sudo-ciallo-world.github.io/session-graph/demo/?lang=zh)**（免安装，内置 24 个示例聊天） · [工作原理](#它是怎么工作的) · [数据与隐私](#数据与隐私) · [现状与计划](#现状与计划) · [限制](#限制)
 
-![12 个聊天飞进一棵任务树，只亮一张卡，鼠标点了验收，下一张补上来](docs/next-step.zh-CN.gif)
+![24 个聊天飞进一棵任务树，打开一个有 13 个分支的任务，只亮一张卡，鼠标点了验收，下一张补上来](docs/next-step.zh-CN.gif)
 
 > [!NOTE]
-> 目前是作者自用的一套，**暂不支持一键安装**，只在 Windows 加一个 Chromium 浏览器上用过。想先看效果，直接点上面的在线试玩；准备在本地部署，请先读[限制](#限制)。
+> 目前是作者自用的一套，只在 Windows 加一个 Chromium 浏览器上用过。想先看效果，直接点上面的在线试玩；要装到自己电脑上，看[在 Windows 上安装](#在-windows-上安装)，装之前先读[限制](#限制)。
 
 ## 它是怎么工作的
 
-同时开着一堆 ChatGPT 和 Claude 聊天时，切走一会儿再回来，很容易分不清哪些已经答完，也忘了答完后本来要接着做什么。
+同时开着一堆 ChatGPT、Claude 和 Gemini 聊天时，切走一会儿再回来，很容易分不清哪些已经答完，也忘了答完后本来要接着做什么。
 
 Session Graph 由一个浏览器扩展和一个本地服务组成，把零散的聊天理成一棵任务树：
 
-- **自动读取与归类**：扩展读取 ChatGPT 和 Claude 网页上已经写完的回复，交给**你自己配置的模型**判断属于哪个任务，再把其中的任务、问题、结论和下一步做成卡片。
+- **自动读取与归类**：扩展读取 ChatGPT、Claude 和 Gemini 网页上已经写完的回复，交给**你自己配置的模型**判断属于哪个任务，再把其中的任务、问题、结论和下一步做成卡片。
 - **双击直达原回复**：双击任意一张卡，会打开原来的聊天网页，并滚动到这张卡对应的那条回复。
 
 ## 你拖过的位置，AI 挪不走
@@ -29,7 +29,7 @@ Session Graph 由一个浏览器扩展和一个本地服务组成，把零散的
 - 你自己拖过的位置，AI 挪不走。
 - 只有你能关掉任务，AI 最多建议「做完了」。
 
-实现机制见[怎么保证手动改的不被覆盖](#怎么保证手动改的不被覆盖)。
+实现机制见[手动改动怎么不被覆盖](#手动改动怎么不被覆盖)。
 
 ## 数据与隐私
 
@@ -41,80 +41,83 @@ Session Graph 由一个浏览器扩展和一个本地服务组成，把零散的
 - **长期自用**：2026 年 8 月起每天使用。截至 12 月 24 日，树里约有 **2.6 万张卡**，来自 **1,600 多个会话**。
 - **后续计划**：接入 **Agent**。这部分作者已在日常自用，但架构是照个人环境搭的，需要先调整才能开源。
 
-## 各部分怎么配合
+## 本地运行
 
-![整体结构图](docs/architecture.zh-CN.svg)
+只看效果的话，装好 Node.js 24 就能跑，不用装依赖，用的是编好的示例数据：
 
-图里读终端 Agent 的那部分还没有开源，现在能用的是浏览器这条路。
+```sh
+node examples/task-tree.mjs
+```
 
-| 文件夹 | 做什么 | 用什么写的 |
-| --- | --- | --- |
-| [extensions/session-graph](extensions/session-graph) | 抓取 ChatGPT 和 Claude 写完的回复，显示任务树和侧栏。任务图引擎也在这里 | JavaScript，Manifest V3 |
-| [server](server) | 任务图的唯一主人：存储、排优先级、调模型、只发改动的部分 | Node.js、SQLite，零依赖 |
-| [extensions/tab-grouper](extensions/tab-grouper) | 新开的标签自动放进所属任务的分组 | JavaScript |
-| [extensions/tab-activator](extensions/tab-activator) | 标签已经开着就切过去，不重复打开 | JavaScript |
+### 在 Windows 上安装
 
-这些以前是分开的仓库。核心服务和扩展用的是同一批模块，单独拿出来哪个都跑不起来，所以 2026 年 12 月合到了一起。
+任务树存在本地服务里，只装浏览器扩展跑不起来，所以安装包里两样都有。
 
-电脑悬浮窗和它背后的专注应用（日程、电脑活动、提醒）是另一个 Python 程序，里面有很多私人内容，所以不公开。它这样使用任务图：
+1. 下载 [Session-Graph-Windows.zip](https://github.com/sudo-ciallo-world/session-graph/releases/latest/download/Session-Graph-Windows.zip) 并解压，在解压出来的文件夹里打开 PowerShell，运行：
 
-![悬浮窗和专注应用怎么用任务图](docs/focus-app.zh-CN.svg)
+   ```powershell
+   .\install.cmd
+   ```
 
-## 怎么保证手动改的不被覆盖
+   不需要管理员权限。电脑上没有 Node.js 24 时，会自动下载一份只给它自己用的。
+2. 用 Chrome 138 或更新的 Chromium 浏览器打开 `chrome://extensions`，打开「开发者模式」，点「加载已解压的扩展程序」，选安装命令最后打印的 `Extension folder`。
+3. 默认只读一个本地示例页。要读 ChatGPT、Claude 和 Gemini，并让模型归类，按[安装说明](windows/README.zh-CN.md)填上自己的模型接口。
 
-每张卡有三层：来源原文、模型的判断、我手动设的值。页面总是先显示我那一层。
+安装包里的归类是简化版：每条回复生成一张卡，放在对应任务下面。整棵树重整、排优先级这些功能的代码在仓库里，要自己写配置才能启用。卸载用 `.\install.cmd uninstall`，会连数据一起删。
 
-- 手动移动会记下我选的上级和位置。
-- 模型更新只能填我没动过的字段。
-- 重整如果要合并或拆开受保护的部分，整个结果作废。
-- 用旧状态算出来的结果直接丢弃。
-- 模型只能建议「做完了」，关闭任务只有我能点。
+## 限制
 
-代码在 [graph-core.js](extensions/session-graph/graph-core.js)、[priority-core.js](extensions/session-graph/priority-core.js) 和 [reorganization-safety.js](extensions/session-graph/reorganization-safety.js)。
+- 只在 Windows 上跑过，安装脚本也只有 Windows 版，其他系统没试过；目前只有作者一个人、在一个浏览器上用。
+- 读终端 Agent（Claude Code、Codex）的部分还没开源，下面结构图里画了它的位置，代码不在仓库里。
+- 配套的电脑悬浮窗和专注应用（日程、电脑活动、提醒）是另一个 Python 程序，私人内容多，不公开。
 
-## 核心服务怎么保证数据不丢
+## 代码结构
 
-- 客户端发带编号的小操作，重复的请求拿到旧回执，不会执行两次。
-- 每行都有版本号，基于旧版本的修改会被拒绝，不会悄悄合并。
-- 每笔事务同时追加到另一块硬盘上的当日流水。快照加流水可以恢复到任意时刻（[restore.mjs](server/restore.mjs)）。
-- 强制结束进程，已确认的写入一条不丢。真实断电没有测过。
+![结构图：扩展读网页聊天，把写完的回复交给本地服务，任务树、侧栏和其他界面都从本地服务读数据](docs/architecture.zh-CN.svg)
 
-## 日常用坏过什么
+- [extensions/session-graph](extensions/session-graph)：主扩展（JavaScript，Manifest V3），抓网页上写完的回复，展示任务树和侧栏，任务图引擎也在这里。
+- [server](server)：本地服务，只有它能修改任务图。负责存数据、排优先级、调模型，推送时只发变化的部分。直接用 Node.js 自带的 SQLite，没有第三方依赖。
+- [extensions/tab-grouper](extensions/tab-grouper)：把新开的标签页自动收进对应任务的标签组。
+- [extensions/tab-activator](extensions/tab-activator)：要打开的网页如果已经开着就直接切过去，不再新开一个。
 
-这四个问题教会我最多。每个链接里有现象、我一开始猜错了什么、怎么量出来的。
+想看代码可以从 [storage-journal-recovery.test.mjs](server/test/storage-journal-recovery.test.mjs) 入手。文件名里见到的 `FocusFlow` 是专注应用的旧名。
 
-- **扩展内存溢出。** 每次小改动都重写整张图（压缩后 5.8 MB）。现在平时只写当前任务。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-09-extension-out-of-memory-storage-fanout.md)
-- **一轮同步要 4.7 秒。** 每查一次依赖都扫约 1.4 万条连线。每轮只建一次索引后降到 0.4 秒，输出完全一致。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-10-dependency-scan-and-state-fingerprint.md)
-- **约 2,000 次模型调用返回残缺 JSON。** 思考 token 也算进输出上限，答案被截断。现在截断会单独报错。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-10-thinking-tokens-truncated-json.md)
-- **抓取停了六天没有任何报错。** 浏览器把扩展的网站权限改成了「点击时运行」。现在缺权限会提示。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-25-extension-capture-off-for-6-days.md)
+## 手动改动怎么不被覆盖
 
-## 测试
+每张卡同时存三份数据：来源原文、模型判断结果，以及手动改过的值。展示时优先取手动值，模型更新也只能写没被手动动过的字段。
 
-想在本地跑首页那个演示，用 `node examples/task-tree.mjs`，需要 Node.js 24，不用装依赖。
+手动移动会记下选定的上级和位置。整棵树重整时，只要模型的结果要合并或拆开这些受保护的部分，整批都不采用；如果模型计算期间树已经变了，那次结果同样作废。模型对完成状态也只能给建议，关闭任务必须人来点。
 
-另外两个演示用代码验证手动改动和断电恢复。`node examples/manual-move.mjs` 让模型更新和整图重整都要求把卡放回原处。`node examples/crash-recovery.mjs` 在写到一半时强制结束数据库进程，再重新打开：
+相关代码在 [graph-core.js](extensions/session-graph/graph-core.js)、[priority-core.js](extensions/session-graph/priority-core.js) 和 [reorganization-safety.js](extensions/session-graph/reorganization-safety.js)，测试见 [test-manual-structure.mjs](extensions/session-graph/test-manual-structure.mjs)，可跑的例子是 `node examples/manual-move.mjs`。
+
+## 存储与恢复
+
+写操作都带编号，重发时直接返回上次的回执；每行记录都有版本号，拿旧版本来改会被拒绝。每笔事务还会多写一份到第二块硬盘的当天日志，用快照配合日志可以通过 [restore.mjs](server/restore.mjs) 恢复到任意时刻。
+
+强杀进程恢复用 `node examples/crash-recovery.mjs` 测过：进程被强杀前确认了 201 条，重启后读回的还是 201 条。真断电没测过。
 
 ```text
 confirmed before the kill: 201
 still there after reopening: 201
 ```
 
+## 出过的四次故障
+
+- 扩展跑一阵就会内存溢出崩溃。起初以为写得太勤，减了三轮都没好转，最后查出是改一个字也会重写整张图（压缩后 5.8 MB，每 7 到 60 秒一次）。改成只写当前任务后，4 分钟里只剩一次整图写入。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-09-extension-out-of-memory-storage-fanout.md)
+- 之前同步一轮要 4.7 秒，因为几千次依赖查询每次都在从头扫约 1.4 万条连线。改成每轮开头建一次索引后降到 0.4 秒，新旧输出逐字节一致。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-10-dependency-scan-and-state-fingerprint.md)
+- 有约 2,000 次模型调用拿回半截 JSON，之前报的都是解析错误。原因是 Gemini 会把思考 token 算进输出上限，而当时只设了 2,400 或 7,000。上限提到至少 65,536，遇到截断也改成直接报截断。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-10-thinking-tokens-truncated-json.md)
+- 抓取停了六天没有报错，起初以为聊天网站改版，实际是浏览器把扩展的网站权限切成了「点击时运行」，脚本根本没运行。重新授权后补回 59 条，现在缺权限会提示。[详情](https://github.com/sudo-ciallo-world/build-log/blob/main/entries/2026-11-25-extension-capture-off-for-6-days.md)
+
+## 测试
+
 ```sh
 npm test
 ```
 
-约 690 个测试，全部用合成数据，每次推送都会自动跑。另有约 20 个没放进来，它们要用我本机的数据，或者还在按旧行为检查。想看代码，可以先看崩溃与恢复 [storage-journal-recovery](server/test/storage-journal-recovery.test.mjs) 和手动移动 [test-manual-structure.mjs](extensions/session-graph/test-manual-structure.mjs)。
+仓库里有 700 多个测试，全部用合成数据，每次推送都会自动跑一遍。另有约 20 个测试没放出来，因为要读作者本机数据，或者还在按旧行为校验。
 
-## 限制
+## 作者与许可
 
-- 需要 Windows、Chrome 138 或更新的 Chromium 浏览器、Node.js 24，以及一个你自己能调用的模型。其他系统没试过。
-- 这是我自己每天用的环境，不是安装包。核心服务能用一个配置文件启动，但第一批数据要从扩展导入，模型设置也是我自己的。
-- 只有我一个人、在一个浏览器上用过。
-- 代码注释和界面大多是中文。文件名里的 FocusFlow 是专注应用的旧名字。
-- 这份公开代码替换了私人用词和模型服务商细节，样例数据全是合成的。
+Session Graph 的想法、需求、架构和排错都由作者完成；代码大部分由 AI 编程 Agent 写，一段代码留不留，看作者日常用下来行不行。
 
-## 谁写的
-
-想法、需求、架构和排错是我做的。代码大部分由 AI 编程 Agent 写，留不留由我在日常使用中测试决定。第一个公开版本是 2026 年 10 月 18 日，之前在本地开发。
-
-[MIT 许可](LICENSE)
+采用 [MIT 许可](LICENSE)。

@@ -7,7 +7,7 @@
 <text x="530" y="34" font-size="14" fill="#3b6fd4" font-weight="600" text-anchor="start">本机后台</text>
 <text x="858" y="34" font-size="14" fill="#3b6fd4" font-weight="600" text-anchor="start">平时看的</text>
 <rect x="24" y="70" width="186" height="80" rx="10" fill="#ffffff" stroke="#c3cad3" stroke-width="1.5"/>
-<text x="38" y="106.5" font-size="16" fill="#1f2328" font-weight="600" text-anchor="start">ChatGPT, Claude</text>
+<text x="38" y="106.5" font-size="13.5" fill="#1f2328" font-weight="600" text-anchor="start">ChatGPT、Claude、Gemini</text>
 <text x="38" y="126.5" font-size="13.5" fill="#59636e" font-weight="400" text-anchor="start">网页对话</text>
 <rect x="24" y="382" width="186" height="80" rx="10" fill="#ffffff" stroke="#c3cad3" stroke-width="1.5"/>
 <text x="38" y="409.0" font-size="16" fill="#1f2328" font-weight="600" text-anchor="start">编程 Agent</text>
