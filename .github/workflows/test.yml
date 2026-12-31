@@ -1,14 +1,23 @@
 name: tests
-on: [push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - run: node examples/manual-move.mjs
-      - run: node examples/crash-recovery.mjs
-      - run: npm test
+      - name: Three clean Windows installs without Node on PATH
+        run: npm.cmd run test:clean
+      - name: Manual move and crash recovery demos
+        run: npm.cmd run demo
+      - name: Extension, helper and server suites
+        run: npm.cmd test
+      - name: Windows lifecycle, failure handling and local Chat Completions
+        run: npm.cmd run test:windows

@@ -8,8 +8,10 @@
   "scripts": {
     "demo": "node examples/manual-move.mjs && node examples/crash-recovery.mjs",
     "test": "npm run test:extension && npm run test:helpers && npm run test:server",
-    "test:extension": "cd extensions/session-graph && node --test --test-reporter=dot \"test-*.mjs\"",
-    "test:helpers": "node --test --test-reporter=dot \"extensions/tab-*/test-*.mjs\"",
-    "test:server": "cd server && node --test --test-reporter=dot \"test/*.test.mjs\""
+    "test:extension": "cd extensions/session-graph && node --test --test-concurrency=1 --test-reporter=spec \"test-*.mjs\"",
+    "test:helpers": "node --test --test-concurrency=1 --test-reporter=spec \"extensions/tab-*/test-*.mjs\"",
+    "test:server": "cd server && node --test --test-concurrency=1 --test-reporter=spec \"test/*.test.mjs\"",
+    "test:windows": "node --test --test-concurrency=1 --test-reporter=spec \"windows/tests/*.test.mjs\"",
+    "test:clean": "node windows/tests/clean.mjs"
   }
 }
